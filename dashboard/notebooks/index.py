@@ -1,7 +1,7 @@
 import marimo
 
 __generated_with = "0.26.0"
-app = marimo.App(width="medium", app_title="ゲーム機の週間販売台数")
+app = marimo.App(width="medium", app_title="日本のゲーム機の販売動向")
 
 
 @app.cell
