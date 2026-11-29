@@ -729,123 +729,128 @@ def sales_records(g, mo, pl, sales, view):
 
 
 @app.cell(hide_code=True)
-def maker_share_control(g, mo, pl, sales, view):
+def maker_share_control(alt, g, mo, pl, sales, view):
+    from datetime import datetime, timedelta, timezone
+
     mo.stop(view.value != "メーカーシェア")
+    _current_year = datetime.now(timezone(timedelta(hours=9))).year
     maker_yearly_sales = g.yearly_maker_sales(sales).filter(
-        (pl.col("year") >= 2000) & (pl.col("yearly_units") > 0)
+        pl.col("year").is_between(2000, _current_year) & (pl.col("yearly_units") > 0)
     )
-    maker_share_years = sorted(maker_yearly_sales["year"].unique().to_list(), reverse=True)
-    mo.stop(not maker_share_years, mo.md("メーカー別の販売記録がありません。"))
-    get_maker_share_year, set_maker_share_year = mo.state(maker_share_years[0])
-    return (
-        get_maker_share_year,
-        maker_share_years,
-        maker_yearly_sales,
-        set_maker_share_year,
+    mo.stop(maker_yearly_sales.is_empty(), mo.md("メーカー別の販売記録がありません。"))
+    default_maker_year = maker_yearly_sales["year"].max()
+    _years = list(range(2000, _current_year + 1))
+    _makers = g.get_maker(maker_yearly_sales)
+    _targets = pl.DataFrame({"year": _years}).with_columns(
+        left=pl.col("year") - 0.5, right=pl.col("year") + 0.5,
     )
-
-
-@app.cell(hide_code=True)
-def maker_share_year_buttons(maker_share_years, mo, set_maker_share_year):
-    def _step_year(offset):
-        def move(current):
-            index = maker_share_years.index(current) + offset
-            return maker_share_years[min(max(index, 0), len(maker_share_years) - 1)]
-        set_maker_share_year(move)
-
-    previous_maker_year = mo.ui.button(label="← 前年", on_click=lambda _: _step_year(1))
-    next_maker_year = mo.ui.button(label="翌年 →", on_click=lambda _: _step_year(-1))
-    return next_maker_year, previous_maker_year
-
-
-@app.cell(hide_code=True)
-def maker_share_year_control(
-    get_maker_share_year,
-    maker_share_years,
-    mo,
-    next_maker_year,
-    previous_maker_year,
-    set_maker_share_year,
-):
-    _year = get_maker_share_year()
-    _options = {f"{year}年": year for year in maker_share_years}
-
-    def _select_year(year):
-        if year != get_maker_share_year():
-            set_maker_share_year(year)
-
-    maker_share_year = mo.ui.dropdown(
-        _options, value=f"{_year}年", allow_select_none=False,
-        label="基準年", on_change=_select_year,
+    _pick = alt.selection_point(
+        name="maker_year", fields=["year"], on="click", toggle=False,
+        clear=False, empty=False, value=[{"year": default_maker_year}],
     )
-    mo.hstack(
-        [previous_maker_year, maker_share_year, next_maker_year],
-        wrap=True, align="end", justify="start", gap=1,
+    _year_axis = alt.Axis(values=_years, format="d", labelAngle=0)
+    _year_scale = alt.Scale(domain=[1999.5, _current_year + 0.5], nice=False)
+    _x = alt.X("year:Q", title="年", axis=_year_axis, scale=_year_scale)
+    _area = alt.Chart(maker_yearly_sales).mark_area().encode(
+        x=_x,
+        y=alt.Y("yearly_units:Q", stack="zero", title="販売台数（台）"),
+        color=alt.Color(
+            "maker_name:N", title="メーカー",
+            scale=alt.Scale(domain=_makers, range=g.get_maker_colors(_makers)),
+            legend=alt.Legend(orient="bottom"),
+        ),
     )
+    _guide = (
+        alt.Chart().transform_filter(_pick)
+        .mark_rule(color="#343a46", strokeWidth=2)
+        .encode(x=_x)
+    )
+    # 年の中央から左右半分ずつをクリック領域にして、縦位置に関係なく最寄りの年を選ぶ。
+    _click_zones = (
+        alt.Chart().mark_rect(opacity=0.001, cursor="pointer")
+        .encode(
+            x=alt.X("left:Q", axis=_year_axis, scale=_year_scale, title="年"),
+            x2="right:Q",
+            tooltip=[alt.Tooltip("year:O", title="年")],
+        )
+        .add_params(_pick)
+    )
+    _overview = alt.layer(_area, _guide, _click_zones, data=_targets).properties(
+        width=max(400, len(_years) * 54), height=255,
+    )
+    maker_timeline = mo.ui.altair_chart(_overview, chart_selection=False, legend_selection=False)
+    mo.vstack([
+        mo.md("### メーカー別の年間販売台数"),
+        mo.md("グラフを横にスクロールし、年をクリックすると下のシェアと販売内訳が切り替わります。"),
+        mo.vstack([maker_timeline]).style({"width": "max-content", "direction": "ltr"})
+            .style({"max-width": "100%", "overflow-x": "auto", "direction": "rtl"}),
+    ])
+    return default_maker_year, maker_timeline, maker_yearly_sales
 
 
 @app.cell(hide_code=True)
 def maker_share_charts(
     alt,
+    default_maker_year,
     g,
-    get_maker_share_year,
+    maker_timeline,
     maker_yearly_sales,
     mo,
     pl,
     sales,
 ):
-    _selected = get_maker_share_year()
-    _latest = sales["report_date"].max()
-
-    def _pie(year, diameter):
-        data = (
-            maker_yearly_sales.filter(pl.col("year") == year)
-            .sort(["yearly_units", "maker_name"], descending=[True, False])
-            .with_columns(share=pl.col("yearly_units") / pl.col("yearly_units").sum())
-            .with_row_index("slice_order")
-        )
-        if data.is_empty():
-            return mo.vstack([mo.md(f"### {year}年"), mo.md("販売記録がありません。")])
-        labels = [
-            f"{maker}　{share:.1%}" for maker, share in data.select("maker_name", "share").iter_rows()
-        ]
-        data = data.with_columns(pl.Series("legend_label", labels))
-        chart = (
-            alt.Chart(data)
-            .mark_arc(outerRadius=diameter // 2 - 8)
-            .encode(
-                theta=alt.Theta("share:Q", stack="zero"),
-                order=alt.Order("slice_order:Q", sort="ascending"),
-                color=alt.Color(
-                    "legend_label:N", title="メーカー", sort=labels,
-                    scale=alt.Scale(domain=labels, range=g.get_maker_colors(data["maker_name"].to_list())),
-                ),
-                tooltip=[
-                    alt.Tooltip("maker_name:N", title="メーカー"),
-                    alt.Tooltip("share:Q", title="シェア", format=".1%"),
-                    alt.Tooltip("yearly_units:Q", title="販売台数", format=","),
-                ],
-            )
-            .properties(width=diameter, height=diameter)
-        )
-        heading = f"### {year}年"
-        if year == _latest.year:
-            heading += f"（{_latest:%Y/%m/%d} 時点）"
-        return mo.vstack([
-            mo.md(heading),
-            mo.ui.altair_chart(chart, chart_selection=False, legend_selection=False),
-        ])
-
-    _earliest = maker_yearly_sales["year"].min()
-    _comparisons = [
-        _pie(year, 245)
-        for year in (_selected - 1, _selected - 2)
-        if year >= _earliest
+    _years = maker_timeline.selections.get("maker_year", {}).get("year", [])
+    _year = int(_years[0]) if _years else default_maker_year
+    _heading = mo.md(f"### {_year}年のメーカーシェア")
+    _data = (
+        maker_yearly_sales.filter(pl.col("year") == _year)
+        .sort(["yearly_units", "maker_name"], descending=[True, False])
+        .with_columns(share=pl.col("yearly_units") / pl.col("yearly_units").sum())
+        .with_row_index("slice_order")
+    )
+    mo.stop(_data.is_empty(), mo.vstack([_heading, mo.md("この年の販売記録はありません。")]))
+    _labels = [
+        f"{maker}　{share:.1%}" for maker, share in _data.select("maker_name", "share").iter_rows()
     ]
-    _charts = [_pie(_selected, 310)]
-    if _comparisons:
-        _charts.append(mo.hstack(_comparisons, wrap=True, justify="start", align="start", gap=2))
-    mo.vstack(_charts)
+    _pie = (
+        alt.Chart(_data.with_columns(pl.Series("legend_label", _labels)))
+        .mark_arc(outerRadius=132)
+        .encode(
+            theta=alt.Theta("share:Q", stack="zero"),
+            order=alt.Order("slice_order:Q", sort="ascending"),
+            color=alt.Color(
+                "legend_label:N", title="メーカー", sort=_labels,
+                scale=alt.Scale(domain=_labels, range=g.get_maker_colors(_data["maker_name"].to_list())),
+            ),
+            tooltip=[
+                alt.Tooltip("maker_name:N", title="メーカー"),
+                alt.Tooltip("share:Q", title="シェア", format=".1%"),
+                alt.Tooltip("yearly_units:Q", title="販売台数", format=","),
+            ],
+        )
+        .properties(width=280, height=280)
+    )
+    _breakdown = (
+        sales.filter(pl.col("year") == _year)
+        .group_by("maker_name", "hw", "full_name")
+        .agg(hardware_units=pl.col("units").sum())
+        .join(_data.select("maker_name", "yearly_units", "slice_order"), on="maker_name")
+        .sort(["slice_order", "hardware_units", "hw"], descending=[False, True, False])
+        .select(
+            メーカー="maker_name", メーカー合計台数="yearly_units",
+            機種名="full_name", 機種別販売台数="hardware_units",
+        )
+    )
+    _latest = sales["report_date"].max()
+    _caption = mo.md(f"{_latest:%Y/%m/%d} 集計分まで") if _year == _latest.year else None
+    mo.vstack([
+        _heading,
+        *([_caption] if _caption is not None else []),
+        mo.ui.altair_chart(_pie, chart_selection=False, legend_selection=False),
+        mo.md("#### メーカー別販売台数と機種別内訳"),
+        mo.ui.table(_breakdown, selection=None, pagination=False, show_column_summaries=False,
+                    show_data_types=False),
+    ])
 
 
 if __name__ == "__main__":
