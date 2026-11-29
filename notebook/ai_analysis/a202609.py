@@ -112,7 +112,7 @@ def _():
             "GBA",
         ],
         end=85,
-        annotation_level=23,
+        annotation_level=3,
         mode="week",
         with_point=False,
         multi_line=False,

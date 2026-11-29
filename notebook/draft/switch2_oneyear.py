@@ -37,7 +37,7 @@ def _():
         size=(1920, 480),
         padding_begin=1, padding_end=2,
         value_label=True,
-        annotation_level=35,
+        annotation_level=4,
     )
 
     _weekly_chart = mo.ui.altair_chart(_chart)

@@ -168,7 +168,7 @@ def join_annotation(
     sales_df: pl.DataFrame,
     delta: bool = False,
     mode: str = "week",
-    level: int = 50,
+    level: int = 5,
     hw_col: str | None = None,
 ) -> pl.DataFrame:
     """販売データにアノテーション情報を結合して返す関数。
@@ -177,7 +177,7 @@ def join_annotation(
     sales_df (pl.DataFrame): 販売データのDataFrame。含まれているカラムを調べ､結合ロジックを判定する｡
     delta (bool): Trueの場合、相対日付カラムを使用して結合する。Falseの場合 絶対日付カラムで結合する。デフォルトはFalse。
     mode (str): 結合に使用するモードを指定する文字列。デフォルトは"week"で、"week", "month", "quarter", "year", "fiscal_quarter", "fiscal_year"のいずれかを指定する必要があります。
-    level (int): 取得するアノテーションの最大レベル。デフォルトは50で、1から50の範囲で指定する必要があります。
+    level (int): 表示するアノテーションの最大レベル（0〜5）。既定値は5。0は非表示。
 
     Returns:
     pl.DataFrame: sales_dfにアノテーション情報を左結合したDataFrame。追加される主なカラムは以下の通りです。
@@ -195,7 +195,7 @@ def join_annotation(
         return set(required).issubset(set(main_list))
 
     mode_enum = parse_mode(mode)
-    annotation_df = load_hard_annotation().filter(pl.col("level") <= level)
+    annotation_df = load_hard_annotation().filter(pl.col("level").is_between(1, level))
     annotation_df = _summarize_annotation(annotation_df, mode_enum)
     if hw_col is not None:
         # カラム名 hw_col の内容を hw カラムにコピー (結合のため)

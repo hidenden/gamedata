@@ -26,7 +26,7 @@ def test_summarize_keeps_first_most_important_annotation(mode, period_columns):
     annotations = pl.DataFrame(
         {
             "hw": ["A", "A", "A", "B", "A"],
-            "level": [30, 10, 10, 20, 30],
+            "level": [3, 1, 1, 2, 3],
             "note": ["lower priority", "first", "tie", "another machine", "later"],
             **{column: [1, 1, 1, 1, 2] for column in period_columns},
         }
@@ -57,7 +57,7 @@ def test_desc_is_stored_loaded_and_joined(tmp_path, monkeypatch, sample_info_df,
     csv_path.write_text(
         "date,hw,note,level,desc\n"
         "2020-11-12,PS5,発売,5,発売日に関する記事用の補足\n"
-        "2021-01-01,PS5,年始,30,   \n",
+        "2021-01-01,PS5,年始,3,   \n",
         encoding="utf-8",
     )
     db_path = tmp_path / "annotation.db"
@@ -82,14 +82,16 @@ def test_desc_is_stored_loaded_and_joined(tmp_path, monkeypatch, sample_info_df,
 
     monkeypatch.setattr(ha, "load_hard_annotation", lambda: annotation_df)
     sales_df = sample_sales_df.filter(pl.col("report_date").eq(annotation_df["report_date"][0]))
-    joined = ha.join_annotation(sales_df, level=50)
+    joined = ha.join_annotation(sales_df, level=5)
     assert "desc" in joined.columns
     assert joined.filter(pl.col("hw") == "PS5")["desc"].to_list() == [
         "発売日に関する記事用の補足"
     ]
-    without_events = ha.join_annotation(sales_df, level=0)
-    assert without_events.height == sales_df.height
-    assert without_events["note"].null_count() == sales_df.height
+    assert ha.join_annotation(sales_df)["note"].equals(joined["note"])
+    for threshold in (0, 4):
+        without_events = ha.join_annotation(sales_df, level=threshold)
+        assert without_events.height == sales_df.height
+        assert without_events["note"].null_count() == sales_df.height
 
 
 def test_refresh_accepts_legacy_csv_without_desc(tmp_path, monkeypatch):

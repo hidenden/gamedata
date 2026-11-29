@@ -37,7 +37,7 @@ def ui_hws_01():
     ui_mode = mo.ui.dropdown(
         options=["week", "month", "quarter", "year"], value="week", label="集計単位"
     )
-    ui_level = mo.ui.number(start=1, stop=50, value=20, label="最大レベル")
+    ui_level = mo.ui.number(start=0, stop=5, value=2, label="最大レベル")
     mo.vstack(
         [
             ui_hws,
@@ -61,7 +61,7 @@ def ui_hws(ui_hws, ui_level):
     annotation_df = (
         g.load_hard_annotation()
         .filter(pl.col("hw").is_in(ui_hws.value))
-        .filter(pl.col("level") <= ui_level.value)
+        .filter(pl.col("level").is_between(1, ui_level.value))
         .sort(["report_date", "level"])
     )
     annotation_df

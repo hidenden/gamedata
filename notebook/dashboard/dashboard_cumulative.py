@@ -21,7 +21,7 @@ with app.setup:
 def ui_end_01():
     end = mo.ui.number(label="累積グラフ週数", value=52, start=10, stop=1000, step=5)
     annotation_level = mo.ui.number(
-        start=1, stop=50, value=20, label="アノテーションレベル"
+        start=0, stop=5, value=2, label="アノテーションレベル"
     )
     # run_button = mo.ui.run_button(label="更新", kind="success")
     return annotation_level, end
