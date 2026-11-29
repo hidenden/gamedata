@@ -31,7 +31,7 @@ async def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md("""
-    # ゲーム機の販売動向
+    # 日本のゲーム機の販売動向
     """)
 
 
@@ -40,8 +40,8 @@ def _(g):
     import altair as alt
     import polars as pl
 
-    sales = g.load_hard_sales()
-    annotations = g.load_hard_annotation()
+    sales = g.load_hard_sales().filter(pl.col("hw") != "PKS")
+    annotations = g.load_hard_annotation().filter(pl.col("hw") != "PKS")
     return alt, annotations, pl, sales
 
 
@@ -55,10 +55,16 @@ def _(mo, sales):
         allow_select_none=False, label="基準週（集計末日）",
     )
     view = mo.ui.radio(
-        ["市場の振り返り", "機種サマリー", "年別比較", "累計"], value="市場の振り返り", inline=True,
+        ["市場の振り返り", "機種サマリー", "年別比較", "累計", "販売記録", "メーカーシェア"], value="市場の振り返り", inline=True,
     )
-    mo.vstack([view, week])
+    view
     return view, week
+
+
+@app.cell(hide_code=True)
+def baseline_control(mo, view, week):
+    mo.stop(view.value in ("販売記録", "メーカーシェア"))
+    week
 
 
 @app.cell(hide_code=True)
@@ -96,12 +102,13 @@ def machine_picker(mo, sales):
 
 @app.cell(hide_code=True)
 def machine_control(machine, mo, view):
-    mo.stop(view.value in ("市場の振り返り", "累計"))
+    mo.stop(view.value in ("市場の振り返り", "累計", "販売記録", "メーカーシェア"))
     machine
 
 
 @app.cell(hide_code=True)
 def current_data(history, machine, mo, pl, view):
+    mo.stop(view.value in ("販売記録", "メーカーシェア"))
     machine_history = history.filter(pl.col("hw") == machine.value)
     market_view = view.value == "市場の振り返り"
     scope = history if market_view else machine_history
@@ -634,6 +641,211 @@ def cumulative_tables(cumulative_chart, cumulative_rows, mo, pl, view):
         mo.md(_reach_title),
         _reach_panel,
     ])
+
+
+@app.cell(hide_code=True)
+def sales_records(g, mo, pl, sales, view):
+    mo.stop(view.value != "販売記録")
+    _latest = sales["report_date"].max()
+    _year = _latest.year
+
+    _lifetime = (
+        sales.filter(pl.col("launch_date") > pl.date(2000, 1, 1))
+        .group_by("hw", "full_name", "maker_name", "launch_date")
+        .agg(total=pl.col("units").sum(), weeks=pl.col("report_date").n_unique())
+        .sort(["total", "hw"], descending=[True, False])
+        .select(機種名="full_name", メーカー名="maker_name", 累計台数="total",
+                発売年月日="launch_date", 記録週数="weeks")
+    )
+    # 前年との差は、各年の初回集計対象で絞り込む前に計算する。
+    _yearly = (
+        sales.sort("report_date")
+        .with_columns(in_first_report=pl.col("report_date") == pl.col("report_date").min().over("year"))
+        .group_by("year", "hw", "full_name", "maker_name")
+        .agg(
+            year_units=pl.col("units").sum(),
+            cumulative_units=pl.col("sum_units").last(),
+            in_first_report=pl.col("in_first_report").any(),
+        )
+    )
+    _prior = _yearly.select(year=pl.col("year") + 1, hw="hw", prior_units="year_units")
+    _eligible = (
+        _yearly.filter(pl.col("in_first_report"))
+        .join(_prior, on=["year", "hw"], how="left")
+        .with_columns(change=pl.col("year_units") - pl.col("prior_units"))
+        .sort(["year", "year_units", "hw"], descending=[True, True, False])
+    )
+    _current = _eligible.filter(pl.col("year") == _year)
+    _forecast = g.forecast_52w(sales, as_of=_latest, hw=_current["hw"].to_list())
+    _outlook = _current.join(
+        _forecast.select("hw", "forecast_period_units", "forecast_cumulative_units"),
+        on="hw", how="left", maintain_order="left",
+    ).select(
+        機種名="full_name", メーカー名="maker_name", 年間販売実績="year_units",
+        累計販売実績="cumulative_units", 年末の年間販売見込み="forecast_period_units",
+        年末の累計販売見込み="forecast_cumulative_units",
+    )
+
+    def _table(frame, bar_column):
+        maximum = max(frame[bar_column].max() or 0, 1)
+
+        def style_cell(_row, column, value):
+            if column != bar_column or value is None:
+                return {}
+            width = max(0, value / maximum * 100)
+            return {
+                "backgroundImage": (
+                    f"linear-gradient(to right, rgba(32, 104, 95, 0.24) {width:.2f}%, "
+                    f"transparent {width:.2f}%)"
+                ),
+            }
+
+        return mo.ui.table(
+            frame, selection=None, pagination=False, show_column_summaries=False,
+            show_data_types=False, style_cell=style_cell,
+        )
+
+    _past = {}
+    for _past_year in range(_year - 1, 1999, -1):
+        _rows = _eligible.filter(pl.col("year") == _past_year)
+        _past[f"{_past_year}年"] = (
+            mo.md("販売記録がありません。") if _rows.is_empty() else _table(_rows.select(
+                機種名="full_name", メーカー名="maker_name", 年間販売台数="year_units",
+                前年との差="change", 年末時点の累計台数="cumulative_units",
+            ), "年間販売台数")
+        )
+
+    mo.vstack([
+        mo.md(f"### 歴代ハードの累計販売台数\n最新集計日　{_latest:%Y/%m/%d}"),
+        mo.md("2000年1月1日より後に発売された機種が対象です。それ以前の機種は、累計販売記録が不完全なため除外しています。"),
+        _table(_lifetime, "累計台数"),
+        mo.md(f"### {_year}年の販売状況と年末予測"),
+        mo.md("年の初回集計に載った機種を表示します。直近52週の平均から年末までを見込み、平均を算出できない機種の予測欄は空欄にします。"),
+        _table(_outlook, "年間販売実績"),
+        mo.md("### 昨年以前の販売記録"),
+        mo.accordion(_past, multiple=True, expanded=list(_past)[:3])
+        if _past else mo.md("2000年以降の過去の年次記録はありません。"),
+    ])
+
+
+@app.cell(hide_code=True)
+def maker_share_control(g, mo, pl, sales, view):
+    mo.stop(view.value != "メーカーシェア")
+    maker_yearly_sales = g.yearly_maker_sales(sales).filter(
+        (pl.col("year") >= 2000) & (pl.col("yearly_units") > 0)
+    )
+    maker_share_years = sorted(maker_yearly_sales["year"].unique().to_list(), reverse=True)
+    mo.stop(not maker_share_years, mo.md("メーカー別の販売記録がありません。"))
+    get_maker_share_year, set_maker_share_year = mo.state(maker_share_years[0])
+    return (
+        get_maker_share_year,
+        maker_share_years,
+        maker_yearly_sales,
+        set_maker_share_year,
+    )
+
+
+@app.cell(hide_code=True)
+def maker_share_year_buttons(maker_share_years, mo, set_maker_share_year):
+    def _step_year(offset):
+        def move(current):
+            index = maker_share_years.index(current) + offset
+            return maker_share_years[min(max(index, 0), len(maker_share_years) - 1)]
+        set_maker_share_year(move)
+
+    previous_maker_year = mo.ui.button(label="← 前年", on_click=lambda _: _step_year(1))
+    next_maker_year = mo.ui.button(label="翌年 →", on_click=lambda _: _step_year(-1))
+    return next_maker_year, previous_maker_year
+
+
+@app.cell(hide_code=True)
+def maker_share_year_control(
+    get_maker_share_year,
+    maker_share_years,
+    mo,
+    next_maker_year,
+    previous_maker_year,
+    set_maker_share_year,
+):
+    _year = get_maker_share_year()
+    _options = {f"{year}年": year for year in maker_share_years}
+
+    def _select_year(year):
+        if year != get_maker_share_year():
+            set_maker_share_year(year)
+
+    maker_share_year = mo.ui.dropdown(
+        _options, value=f"{_year}年", allow_select_none=False,
+        label="基準年", on_change=_select_year,
+    )
+    mo.hstack(
+        [previous_maker_year, maker_share_year, next_maker_year],
+        wrap=True, align="end", justify="start", gap=1,
+    )
+
+
+@app.cell(hide_code=True)
+def maker_share_charts(
+    alt,
+    g,
+    get_maker_share_year,
+    maker_yearly_sales,
+    mo,
+    pl,
+    sales,
+):
+    _selected = get_maker_share_year()
+    _latest = sales["report_date"].max()
+
+    def _pie(year, diameter):
+        data = (
+            maker_yearly_sales.filter(pl.col("year") == year)
+            .sort(["yearly_units", "maker_name"], descending=[True, False])
+            .with_columns(share=pl.col("yearly_units") / pl.col("yearly_units").sum())
+            .with_row_index("slice_order")
+        )
+        if data.is_empty():
+            return mo.vstack([mo.md(f"### {year}年"), mo.md("販売記録がありません。")])
+        labels = [
+            f"{maker}　{share:.1%}" for maker, share in data.select("maker_name", "share").iter_rows()
+        ]
+        data = data.with_columns(pl.Series("legend_label", labels))
+        chart = (
+            alt.Chart(data)
+            .mark_arc(outerRadius=diameter // 2 - 8)
+            .encode(
+                theta=alt.Theta("share:Q", stack="zero"),
+                order=alt.Order("slice_order:Q", sort="ascending"),
+                color=alt.Color(
+                    "legend_label:N", title="メーカー", sort=labels,
+                    scale=alt.Scale(domain=labels, range=g.get_maker_colors(data["maker_name"].to_list())),
+                ),
+                tooltip=[
+                    alt.Tooltip("maker_name:N", title="メーカー"),
+                    alt.Tooltip("share:Q", title="シェア", format=".1%"),
+                    alt.Tooltip("yearly_units:Q", title="販売台数", format=","),
+                ],
+            )
+            .properties(width=diameter, height=diameter)
+        )
+        heading = f"### {year}年"
+        if year == _latest.year:
+            heading += f"（{_latest:%Y/%m/%d} 時点）"
+        return mo.vstack([
+            mo.md(heading),
+            mo.ui.altair_chart(chart, chart_selection=False, legend_selection=False),
+        ])
+
+    _earliest = maker_yearly_sales["year"].min()
+    _comparisons = [
+        _pie(year, 245)
+        for year in (_selected - 1, _selected - 2)
+        if year >= _earliest
+    ]
+    _charts = [_pie(_selected, 310)]
+    if _comparisons:
+        _charts.append(mo.hstack(_comparisons, wrap=True, justify="start", align="start", gap=2))
+    mo.vstack(_charts)
 
 
 if __name__ == "__main__":
