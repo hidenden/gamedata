@@ -31,7 +31,7 @@ async def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md("""
-    # ゲーム機の販売動向
+    # 日本のゲーム機の販売動向
     """)
 
 
@@ -40,8 +40,8 @@ def _(g):
     import altair as alt
     import polars as pl
 
-    sales = g.load_hard_sales()
-    annotations = g.load_hard_annotation()
+    sales = g.load_hard_sales().filter(pl.col("hw") != "PKS")
+    annotations = g.load_hard_annotation().filter(pl.col("hw") != "PKS")
     return alt, annotations, pl, sales
 
 
@@ -55,10 +55,16 @@ def _(mo, sales):
         allow_select_none=False, label="基準週（集計末日）",
     )
     view = mo.ui.radio(
-        ["市場の振り返り", "機種サマリー", "年別比較"], value="市場の振り返り", inline=True,
+        ["市場の振り返り", "機種サマリー", "年別比較", "累計", "販売記録", "メーカーシェア"], value="市場の振り返り", inline=True,
     )
-    mo.vstack([view, week])
+    view
     return view, week
+
+
+@app.cell(hide_code=True)
+def baseline_control(mo, view, week):
+    mo.stop(view.value in ("販売記録", "メーカーシェア"))
+    week
 
 
 @app.cell(hide_code=True)
@@ -79,12 +85,14 @@ def _(g, pl, sales, week):
 
 
 @app.cell(hide_code=True)
-def machine_picker(mo, pl, sales):
+def machine_picker(mo, sales):
     mo.stop(sales.is_empty())
-    _totals = sales.group_by("full_name", "hw").agg(pl.col("units").sum()).sort(
-        ["units", "hw"], descending=[True, False],
+    _machines = (
+        sales.select("hw", "full_name", "launch_date")
+        .unique()
+        .sort(["launch_date", "hw"], descending=[True, False], nulls_last=True)
     )
-    _options = dict(_totals.select("full_name", "hw").iter_rows())
+    _options = dict(_machines.select("full_name", "hw").iter_rows())
     machine = mo.ui.dropdown(
         _options, value=next(iter(_options)), searchable=True,
         allow_select_none=False, label="機種",
@@ -94,12 +102,13 @@ def machine_picker(mo, pl, sales):
 
 @app.cell(hide_code=True)
 def machine_control(machine, mo, view):
-    mo.stop(view.value == "市場の振り返り")
+    mo.stop(view.value in ("市場の振り返り", "累計", "販売記録", "メーカーシェア"))
     machine
 
 
 @app.cell(hide_code=True)
 def current_data(history, machine, mo, pl, view):
+    mo.stop(view.value in ("販売記録", "メーカーシェア"))
     machine_history = history.filter(pl.col("hw") == machine.value)
     market_view = view.value == "市場の振り返り"
     scope = history if market_view else machine_history
@@ -120,22 +129,31 @@ def summary_panel(
     view,
     week,
 ):
-    mo.stop(view.value == "年別比較")
+    mo.stop(view.value in ("年別比較", "累計"))
     if market_view:
         _current = history.filter(pl.col("report_date") == week.value).sort("units", descending=True)
-        _notes = annotations.filter(pl.col("report_date") == week.value)
+        _events = (
+            annotations.filter(pl.col("report_date") == week.value)
+            .sort(["level", "annotation_date", "id"], descending=[False, True, False])
+            .group_by("hw")
+            .agg(event=pl.coalesce("desc", "note").str.join(" ／ "))
+        )
+        _sales_table = _current.join(_events, on="hw", how="left", maintain_order="left").select(
+            機種="full_name", 販売台数="units", 直近のイベント=pl.col("event").fill_null("—"),
+        )
         _metrics = [
             mo.stat(f"{_current['units'].sum():,} 台", label="週間販売台数"),
             mo.stat(f"{_current.height} 機種", label="集計機種"),
-            mo.stat(f"{_notes.height} 件", label="関連する注釈"),
         ]
         _table = mo.ui.table(
-            _current.select(機種="full_name", 販売台数="units"),
+            _sales_table,
             selection=None, pagination=False, show_column_summaries=False,
         )
         _panel = mo.vstack([mo.hstack(_metrics, wrap=True, justify="start", gap=2), _table])
     else:
         _row = ranking.filter(pl.col("hw") == machine.value).row(0, named=True)
+        _launch_date = machine_history["launch_date"].first()
+        _launch_label = f"{_launch_date:%Y/%m/%d}" if _launch_date is not None else "不明"
         _launch = machine_history.filter(pl.col("delta_week") == 0)
         _launch_units = f"{_launch['units'].sum():,} 台" if _launch.height else "記録なし"
         _metrics = [
@@ -146,7 +164,7 @@ def summary_panel(
             mo.stat(f"{_row['rank']} 位", label="歴代累計順位", caption=f"集計対象 {ranking.height} 機種"),
         ]
         _panel = mo.vstack([
-            mo.md(f"**{_row['full_name']}**　記録期間　{_row['first']:%Y/%m/%d} 〜 {_row['last']:%Y/%m/%d}"),
+            mo.md(f"**{_row['full_name']}**　発売日　{_launch_label}　記録期間　{_row['first']:%Y/%m/%d} 〜 {_row['last']:%Y/%m/%d}"),
             mo.hstack(_metrics, wrap=True, justify="start", gap=2),
         ])
     _panel
@@ -190,7 +208,7 @@ def weekly_bestsellers(annotations, machine, machine_history, mo, pl, view):
 def monthly_overview(alt, g, mo, pl, scope, view):
     from datetime import date as _date
 
-    mo.stop(view.value == "年別比較")
+    mo.stop(view.value in ("年別比較", "累計"))
     _start = _date(2000, 1, 1)
     _last_month = scope["report_date"].max().replace(day=1)
     _periods = pl.date_range(_start, _last_month, interval="1mo", eager=True).dt.strftime("%Y-%m").to_list()
@@ -331,8 +349,16 @@ def compare_controls(alt, g, machine_history, mo, view):
 
 
 @app.cell(hide_code=True)
+def compare_annotation_control(annotation_level, mo, view):
+    mo.stop(view.value != "年別比較")
+    annotation_level
+
+
+@app.cell(hide_code=True)
 def comparison(
     alt,
+    annotation_level,
+    annotations,
     g,
     grain,
     initial_years,
@@ -346,6 +372,24 @@ def comparison(
     _years = year_chart.value["year"].to_list() if "comparison_years" in year_chart.selections else initial_years
     mo.stop(not _years, mo.md("上の棒グラフから比較する年を選んでください。"))
     _rows = machine_history.filter(pl.col("year").is_in(_years))
+    _events = (
+        annotations.filter(
+            (pl.col("hw") == _rows["hw"][0])
+            & (pl.col("report_date") <= week.value)
+            & (pl.col("level") <= annotation_level.value)
+        )
+        .sort(["level", "id"])
+    )
+    _week_events = _events.unique(subset="report_date", keep="first").select("report_date", "note")
+
+    def _with_events(base):
+        labels = (
+            base.transform_filter(alt.datum.note != None)
+            .mark_text(dy=-9, baseline="bottom")
+            .encode(text="note:N")
+        )
+        return base.mark_line(point=True) + labels
+
     _grain = grain.value
     _axis_title = {"週間": "年初からの週", "月間": "月", "四半期": "四半期", "年間": "年"}[_grain]
     if _grain == "週間":
@@ -371,11 +415,23 @@ def comparison(
         _tooltips.append(alt.Tooltip("slot:Q", title=_axis_title))
         if _grain == "週間":
             _tooltips.append(alt.Tooltip("report_date:T", title="集計末日", format="%Y/%m/%d"))
-        _chart = alt.Chart(_data).mark_line(point=True).encode(
+            _data = _data.join(_week_events, on="report_date", how="left")
+        else:
+            _month_events = (
+                _events.with_columns(
+                    pl.col("year").cast(_data.schema["year"]),
+                    slot=pl.col("month").cast(_data.schema["slot"]),
+                )
+                .unique(subset=["year", "slot"], keep="first")
+                .select("year", "slot", "note")
+            )
+            _data = _data.join(_month_events, on=["year", "slot"], how="left")
+        _tooltips.append(alt.Tooltip("note:N", title="イベント"))
+        _chart = _with_events(alt.Chart(_data).encode(
             x=alt.X("slot:Q", title=_axis_title, scale=alt.Scale(domain=[1, _max_slot]),
                     axis=alt.Axis(tickMinStep=1)),
             y=_y, color=_color, detail="segment:N", order="slot:Q", tooltip=_tooltips,
-        )
+        ))
     elif _grain == "四半期":
         _chart = alt.Chart(_data).mark_bar().encode(
             x=alt.X("slot:O", title="四半期", scale=alt.Scale(domain=[1, 2, 3, 4])),
@@ -389,8 +445,407 @@ def comparison(
     comparison_chart = mo.ui.altair_chart(
         _chart.properties(width="container", height=320), chart_selection=False, legend_selection=False,
     )
-    mo.vstack([mo.md(f"### {_rows['full_name'][0]} の{_grain}販売台数"),
-               comparison_chart, mo.md(f"集計末日を基準に暦年で集計。{week.value:%Y/%m/%d} までの記録を表示しています。")])
+    _cumulative_data = _rows.select("year", "yday", "report_date", "yearly_sum_units").join(
+        _week_events, on="report_date", how="left",
+    )
+    _cumulative = _with_events(
+        alt.Chart(_cumulative_data)
+        .encode(
+            x=alt.X(
+                "yday:Q", title="年初からの日数",
+                scale=alt.Scale(domain=[1, 366], nice=False),
+            ),
+            y=alt.Y("yearly_sum_units:Q", title="年間累計販売台数（台）"),
+            color=_color,
+            order="yday:Q",
+            tooltip=[
+                alt.Tooltip("year:O", title="年"),
+                alt.Tooltip("report_date:T", title="集計末日", format="%Y/%m/%d"),
+                alt.Tooltip("yearly_sum_units:Q", title="年間累計販売台数", format=","),
+                alt.Tooltip("note:N", title="イベント"),
+            ],
+        )
+    ).properties(width="container", height=320)
+    annual_cumulative_chart = mo.ui.altair_chart(
+        _cumulative, chart_selection=False, legend_selection=False,
+    )
+    mo.vstack([
+        mo.md(f"### {_rows['full_name'][0]} の{_grain}販売台数"),
+        comparison_chart,
+        mo.md("### 年間累計販売台数の推移"),
+        annual_cumulative_chart,
+        mo.md(f"集計末日を基準に暦年で集計。{week.value:%Y/%m/%d} までの記録を表示しています。"),
+    ])
+
+
+@app.cell(hide_code=True)
+def cumulative_widgets(mo, pl, sales):
+    mo.stop(sales.is_empty())
+    _options = dict(
+        sales.select("full_name", "hw", "launch_date").unique()
+        .sort(["launch_date", "hw"], descending=[True, False], nulls_last=True)
+        .select("full_name", "hw").iter_rows()
+    )
+    _active = set(sales.filter(pl.col("report_date") == sales["report_date"].max())["hw"])
+    cumulative_machines = mo.ui.multiselect(
+        _options, value=[name for name, hw in _options.items() if hw in _active],
+        label="表示する機種",
+    )
+    cumulative_max_week = mo.ui.slider(
+        start=1, stop=600, value=200, show_value=True, label="表示週の最大値",
+    )
+    return cumulative_machines, cumulative_max_week
+
+
+@app.cell(hide_code=True)
+def cumulative_controls(
+    annotation_level,
+    cumulative_machines,
+    cumulative_max_week,
+    mo,
+    view,
+):
+    mo.stop(view.value != "累計")
+    mo.vstack([
+        mo.md("### 発売からの累計販売台数"),
+        cumulative_machines,
+        mo.hstack([cumulative_max_week, annotation_level], wrap=True, justify="start", gap=2),
+    ])
+
+
+@app.cell(hide_code=True)
+def cumulative_plot(
+    alt,
+    annotation_level,
+    annotations,
+    cumulative_machines,
+    cumulative_max_week,
+    g,
+    history,
+    mo,
+    pl,
+    view,
+    week,
+):
+    mo.stop(view.value != "累計")
+    mo.stop(not cumulative_machines.value, mo.md("表示する機種を選んでください。"))
+    cumulative_rows = (
+        history.filter(
+            pl.col("hw").is_in(cumulative_machines.value)
+            & pl.col("index_week").is_between(1, cumulative_max_week.value)
+        )
+        .sort("report_date")
+        .unique(subset=["hw", "index_week"], keep="last")
+        .select("hw", "full_name", "index_week", "sum_units", "report_date")
+    )
+    mo.stop(cumulative_rows.is_empty(), mo.md("表示範囲に販売記録がありません。"))
+    _events = (
+        annotations.filter(
+            (pl.col("level") <= annotation_level.value)
+            & (pl.col("report_date") <= week.value)
+        )
+        .sort(["level", "id"])
+        .unique(subset=["hw", "report_date"], keep="first")
+        .select("hw", "report_date", "note")
+    )
+    _hardware = g.get_hw(cumulative_rows)
+    _x = alt.X(
+        "index_week:Q", title="発売からの週数",
+        scale=alt.Scale(domain=[0.5, cumulative_max_week.value + 0.5], nice=False),
+        axis=alt.Axis(tickMinStep=1),
+    )
+    _y = alt.Y("sum_units:Q", title="累計販売台数（台）", scale=alt.Scale(zero=True))
+    _color = alt.Color("hw:N", title="機種",
+                       scale=alt.Scale(domain=_hardware, range=g.get_hard_colors(_hardware)))
+    _data = cumulative_rows.join(_events, on=["hw", "report_date"], how="left").with_columns(
+        single_point=pl.len().over("hw") == 1,
+    )
+    _pick = alt.selection_point(
+        name="cumulative_target", fields=["index_week", "sum_units"], nearest=True,
+        on="click[!length(data('cumulative_target_store'))]",
+        clear="click[length(data('cumulative_target_store'))]",
+        toggle=False, empty=False,
+    )
+    _base = alt.Chart(_data).encode(x=_x, y=_y)
+    _tips = [
+        alt.Tooltip("full_name:N", title="機種"),
+        alt.Tooltip("index_week:Q", title="発売からの週数"),
+        alt.Tooltip("sum_units:Q", title="累計販売台数", format=","),
+        alt.Tooltip("report_date:T", title="集計末日", format="%Y/%m/%d"),
+        alt.Tooltip("note:N", title="イベント"),
+    ]
+    _curve = _base.mark_line().encode(
+        color=_color, order="index_week:Q",
+    )
+    _single_points = (
+        _base.transform_filter(alt.datum.single_point)
+        .mark_point(filled=True).encode(color=_color)
+    )
+    _guides = alt.Chart(_data).transform_filter(_pick)
+    _vertical = _guides.mark_rule(strokeDash=[4, 3]).encode(x=_x)
+    _horizontal = _guides.mark_rule(strokeDash=[4, 3]).encode(y=_y)
+    _labels = _base.transform_filter(alt.datum.note != None).mark_text(
+        dy=-9, baseline="bottom",
+    ).encode(color=_color, text="note:N")
+    _targets = _base.mark_point(opacity=0).encode(tooltip=_tips).add_params(_pick)
+    _plot = alt.layer(_curve, _single_points, _vertical, _horizontal, _labels, _targets).properties(
+        width="container", height=540,
+    )
+    cumulative_chart = mo.ui.altair_chart(_plot, chart_selection=False, legend_selection=False)
+    mo.vstack([
+        mo.md("グラフ内をクリックすると最寄りの実績点にガイド線が付きます。もう一度クリックすると解除します。"),
+        cumulative_chart,
+    ])
+    return cumulative_chart, cumulative_rows
+
+
+@app.cell(hide_code=True)
+def cumulative_tables(cumulative_chart, cumulative_rows, mo, pl, view):
+    mo.stop(view.value != "累計")
+    _target = cumulative_chart.selections.get("cumulative_target", {})
+    _weeks = _target.get("index_week", [])
+    _units = _target.get("sum_units", [])
+    _first_week = cumulative_rows.filter(pl.col("index_week") == 1)
+    _target_week = int(_weeks[0]) if _weeks else 1
+    _target_units = int(_units[0]) if _units else _first_week["sum_units"].max()
+
+    _week_table = (
+        cumulative_rows.select("hw", "full_name").unique()
+        .join(
+            cumulative_rows.filter(pl.col("index_week") == _target_week)
+            .select("hw", "sum_units", "report_date"),
+            on="hw", how="left",
+        )
+        .sort(["sum_units", "hw"], descending=[True, False], nulls_last=True)
+        .select(機種="full_name", 累計販売台数="sum_units", 集計末日="report_date")
+    )
+    if _target_units is None:
+        _reach_title = "### 指定累計台数の到達週"
+        _reach_panel = mo.md("表示中の機種に第1週の記録がありません。グラフ上の実績点を選んでください。")
+    else:
+        _reach_title = f"### {_target_units:,} 台以上に達した週"
+        _reach_table = (
+            cumulative_rows.filter(pl.col("sum_units") >= _target_units)
+            .sort(["index_week", "hw"])
+            .unique(subset="hw", keep="first", maintain_order=True)
+            .select(機種="full_name", 相対週数="index_week", 集計末日="report_date")
+        )
+        _reach_panel = (
+            mo.md("表示範囲内に指定台数以上に達した機種はありません。")
+            if _reach_table.is_empty()
+            else mo.ui.table(_reach_table, selection=None, pagination=False, show_column_summaries=False)
+        )
+    mo.vstack([
+        mo.md(f"### 第{_target_week}週の累計販売台数"),
+        mo.ui.table(_week_table, selection=None, pagination=False, show_column_summaries=False),
+        mo.md(_reach_title),
+        _reach_panel,
+    ])
+
+
+@app.cell(hide_code=True)
+def sales_records(g, mo, pl, sales, view):
+    mo.stop(view.value != "販売記録")
+    _latest = sales["report_date"].max()
+    _year = _latest.year
+
+    _lifetime = (
+        sales.filter(pl.col("launch_date") > pl.date(2000, 1, 1))
+        .group_by("hw", "full_name", "maker_name", "launch_date")
+        .agg(total=pl.col("units").sum(), weeks=pl.col("report_date").n_unique())
+        .sort(["total", "hw"], descending=[True, False])
+        .select(機種名="full_name", メーカー名="maker_name", 累計台数="total",
+                発売年月日="launch_date", 記録週数="weeks")
+    )
+    # 前年との差は、各年の初回集計対象で絞り込む前に計算する。
+    _yearly = (
+        sales.sort("report_date")
+        .with_columns(in_first_report=pl.col("report_date") == pl.col("report_date").min().over("year"))
+        .group_by("year", "hw", "full_name", "maker_name")
+        .agg(
+            year_units=pl.col("units").sum(),
+            cumulative_units=pl.col("sum_units").last(),
+            in_first_report=pl.col("in_first_report").any(),
+        )
+    )
+    _prior = _yearly.select(year=pl.col("year") + 1, hw="hw", prior_units="year_units")
+    _eligible = (
+        _yearly.filter(pl.col("in_first_report"))
+        .join(_prior, on=["year", "hw"], how="left")
+        .with_columns(change=pl.col("year_units") - pl.col("prior_units"))
+        .sort(["year", "year_units", "hw"], descending=[True, True, False])
+    )
+    _current = _eligible.filter(pl.col("year") == _year)
+    _forecast = g.forecast_52w(sales, as_of=_latest, hw=_current["hw"].to_list())
+    _outlook = _current.join(
+        _forecast.select("hw", "forecast_period_units", "forecast_cumulative_units"),
+        on="hw", how="left", maintain_order="left",
+    ).select(
+        機種名="full_name", メーカー名="maker_name", 年間販売実績="year_units",
+        累計販売実績="cumulative_units", 年末の年間販売見込み="forecast_period_units",
+        年末の累計販売見込み="forecast_cumulative_units",
+    )
+
+    def _table(frame, bar_column):
+        maximum = max(frame[bar_column].max() or 0, 1)
+
+        def style_cell(_row, column, value):
+            if column != bar_column or value is None:
+                return {}
+            width = max(0, value / maximum * 100)
+            return {
+                "backgroundImage": (
+                    f"linear-gradient(to right, rgba(32, 104, 95, 0.24) {width:.2f}%, "
+                    f"transparent {width:.2f}%)"
+                ),
+            }
+
+        return mo.ui.table(
+            frame, selection=None, pagination=False, show_column_summaries=False,
+            show_data_types=False, style_cell=style_cell,
+        )
+
+    _past = {}
+    for _past_year in range(_year - 1, 1999, -1):
+        _rows = _eligible.filter(pl.col("year") == _past_year)
+        _past[f"{_past_year}年"] = (
+            mo.md("販売記録がありません。") if _rows.is_empty() else _table(_rows.select(
+                機種名="full_name", メーカー名="maker_name", 年間販売台数="year_units",
+                前年との差="change", 年末時点の累計台数="cumulative_units",
+            ), "年間販売台数")
+        )
+
+    mo.vstack([
+        mo.md(f"### 歴代ハードの累計販売台数\n最新集計日　{_latest:%Y/%m/%d}"),
+        mo.md("2000年1月1日より後に発売された機種が対象です。それ以前の機種は、累計販売記録が不完全なため除外しています。"),
+        _table(_lifetime, "累計台数"),
+        mo.md(f"### {_year}年の販売状況と年末予測"),
+        mo.md("年の初回集計に載った機種を表示します。直近52週の平均から年末までを見込み、平均を算出できない機種の予測欄は空欄にします。"),
+        _table(_outlook, "年間販売実績"),
+        mo.md("### 昨年以前の販売記録"),
+        mo.accordion(_past, multiple=True, expanded=list(_past)[:3])
+        if _past else mo.md("2000年以降の過去の年次記録はありません。"),
+    ])
+
+
+@app.cell(hide_code=True)
+def maker_share_control(g, mo, pl, sales, view):
+    mo.stop(view.value != "メーカーシェア")
+    maker_yearly_sales = g.yearly_maker_sales(sales).filter(
+        (pl.col("year") >= 2000) & (pl.col("yearly_units") > 0)
+    )
+    maker_share_years = sorted(maker_yearly_sales["year"].unique().to_list(), reverse=True)
+    mo.stop(not maker_share_years, mo.md("メーカー別の販売記録がありません。"))
+    get_maker_share_year, set_maker_share_year = mo.state(maker_share_years[0])
+    return (
+        get_maker_share_year,
+        maker_share_years,
+        maker_yearly_sales,
+        set_maker_share_year,
+    )
+
+
+@app.cell(hide_code=True)
+def maker_share_year_buttons(maker_share_years, mo, set_maker_share_year):
+    def _step_year(offset):
+        def move(current):
+            index = maker_share_years.index(current) + offset
+            return maker_share_years[min(max(index, 0), len(maker_share_years) - 1)]
+        set_maker_share_year(move)
+
+    previous_maker_year = mo.ui.button(label="← 前年", on_click=lambda _: _step_year(1))
+    next_maker_year = mo.ui.button(label="翌年 →", on_click=lambda _: _step_year(-1))
+    return next_maker_year, previous_maker_year
+
+
+@app.cell(hide_code=True)
+def maker_share_year_control(
+    get_maker_share_year,
+    maker_share_years,
+    mo,
+    next_maker_year,
+    previous_maker_year,
+    set_maker_share_year,
+):
+    _year = get_maker_share_year()
+    _options = {f"{year}年": year for year in maker_share_years}
+
+    def _select_year(year):
+        if year != get_maker_share_year():
+            set_maker_share_year(year)
+
+    maker_share_year = mo.ui.dropdown(
+        _options, value=f"{_year}年", allow_select_none=False,
+        label="基準年", on_change=_select_year,
+    )
+    mo.hstack(
+        [previous_maker_year, maker_share_year, next_maker_year],
+        wrap=True, align="end", justify="start", gap=1,
+    )
+
+
+@app.cell(hide_code=True)
+def maker_share_charts(
+    alt,
+    g,
+    get_maker_share_year,
+    maker_yearly_sales,
+    mo,
+    pl,
+    sales,
+):
+    _selected = get_maker_share_year()
+    _latest = sales["report_date"].max()
+
+    def _pie(year, diameter):
+        data = (
+            maker_yearly_sales.filter(pl.col("year") == year)
+            .sort(["yearly_units", "maker_name"], descending=[True, False])
+            .with_columns(share=pl.col("yearly_units") / pl.col("yearly_units").sum())
+            .with_row_index("slice_order")
+        )
+        if data.is_empty():
+            return mo.vstack([mo.md(f"### {year}年"), mo.md("販売記録がありません。")])
+        labels = [
+            f"{maker}　{share:.1%}" for maker, share in data.select("maker_name", "share").iter_rows()
+        ]
+        data = data.with_columns(pl.Series("legend_label", labels))
+        chart = (
+            alt.Chart(data)
+            .mark_arc(outerRadius=diameter // 2 - 8)
+            .encode(
+                theta=alt.Theta("share:Q", stack="zero"),
+                order=alt.Order("slice_order:Q", sort="ascending"),
+                color=alt.Color(
+                    "legend_label:N", title="メーカー", sort=labels,
+                    scale=alt.Scale(domain=labels, range=g.get_maker_colors(data["maker_name"].to_list())),
+                ),
+                tooltip=[
+                    alt.Tooltip("maker_name:N", title="メーカー"),
+                    alt.Tooltip("share:Q", title="シェア", format=".1%"),
+                    alt.Tooltip("yearly_units:Q", title="販売台数", format=","),
+                ],
+            )
+            .properties(width=diameter, height=diameter)
+        )
+        heading = f"### {year}年"
+        if year == _latest.year:
+            heading += f"（{_latest:%Y/%m/%d} 時点）"
+        return mo.vstack([
+            mo.md(heading),
+            mo.ui.altair_chart(chart, chart_selection=False, legend_selection=False),
+        ])
+
+    _earliest = maker_yearly_sales["year"].min()
+    _comparisons = [
+        _pie(year, 245)
+        for year in (_selected - 1, _selected - 2)
+        if year >= _earliest
+    ]
+    _charts = [_pie(_selected, 310)]
+    if _comparisons:
+        _charts.append(mo.hstack(_comparisons, wrap=True, justify="start", align="start", gap=2))
+    mo.vstack(_charts)
 
 
 if __name__ == "__main__":
