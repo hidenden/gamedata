@@ -28,7 +28,7 @@ def load_hard_annotation(no_cache: bool = False) -> pl.DataFrame:
         - annotation_date (Date): アノテーション登録日
         - hw (String): ゲームハードの識別子
         - note (String): アノテーションの内容
-        - desc (String): 記事作成向けの補足・背景情報（NULLの場合がある）
+        - desc (String): 記事作成向けの補足・背景情報。空欄は note で補う。
         - level (Int64): アノテーションのレベル
         - report_date (Date): 対象の集計日
         - launch_date (Date): 発売日
@@ -50,6 +50,16 @@ def load_hard_annotation(no_cache: bool = False) -> pl.DataFrame:
     if _annotation_dataframe is not None and not no_cache:
         return _annotation_dataframe.clone()
     info, annotation = read_tables("gamehard_info", "gamehard_annotation")
+    desc = pl.col("desc")
+    note = pl.col("note")
+    annotation = annotation.with_columns(
+        pl.when(
+            (desc.str.strip_chars().fill_null("") == "") & (note.str.strip_chars() != "")
+        )
+        .then(note)
+        .otherwise(desc)
+        .alias("desc")
+    )
     df = _delta_annotation(annotation.rename({"date": "annotation_date"}), info)
     df = _refine_annotation(df)
 

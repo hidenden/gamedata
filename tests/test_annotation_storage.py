@@ -78,7 +78,7 @@ def test_desc_is_stored_loaded_and_joined(tmp_path, monkeypatch, sample_info_df,
     monkeypatch.setattr(data_source, "_get_source", lambda: data_source.SQLiteSource(db_path))
     monkeypatch.setattr(ha, "_annotation_dataframe", None)
     annotation_df = ha.load_hard_annotation(no_cache=True)
-    assert annotation_df["desc"].to_list() == ["発売日に関する記事用の補足", None]
+    assert annotation_df["desc"].to_list() == ["発売日に関する記事用の補足", "年始"]
 
     monkeypatch.setattr(ha, "load_hard_annotation", lambda: annotation_df)
     sales_df = sample_sales_df.filter(pl.col("report_date").eq(annotation_df["report_date"][0]))

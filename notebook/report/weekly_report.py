@@ -49,6 +49,7 @@ def mode_set():
         alt.theme.enable("edit")
     else:
         alt.theme.enable("publish")
+
     return (is_publish,)
 
 
@@ -56,6 +57,7 @@ def mode_set():
 def load_data():
     hard_sales_all_df: pl.DataFrame = g.load_hard_sales(True)
     annotation_all_df: pl.DataFrame = g.load_hard_annotation(no_cache=True)
+
     return (hard_sales_all_df,)
 
 
@@ -75,6 +77,7 @@ def report_setup(hard_sales_all_df: pl.DataFrame, is_publish):
     [ns2_info, ps5_info, nsw_info] = g.hard_sales_summary(
         hard_sales_all_df, hw=["NS2", "PS5", "NSW"]
     )
+
     return ns2_info, report_date, show_title
 
 
@@ -84,12 +87,15 @@ def _(hard_sales_all_df: pl.DataFrame):
     switch2_latest = _df_latest.filter(pl.col("hw") == "NS2").row(0, named=True)
     switch_latest = _df_latest.filter(pl.col("hw") == "NSW").row(0, named=True)
     ps5_latest = _df_latest.filter(pl.col("hw") == "PS5").row(0, named=True)
+
     return ps5_latest, switch2_latest, switch_latest
 
 
 @app.cell
 def show_title_cell(report_date: datetime, show_title):
     show_title(report_date)
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -99,6 +105,7 @@ def md_prologue():
     * 複数週合算の集計値は処理上の都合により、週次値に調整しています｡
     * [過去の週販レポート](../index.html)
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -106,6 +113,7 @@ def md_weekly_summary_title():
     mo.md(r"""
     ## 直近4週間のハード売上／累計推移
     """)
+    return
 
 
 @app.cell
@@ -117,6 +125,8 @@ def units_by_date_hw_table(
         hard_sales_all_df, begin=g.weeks_before(report_date, 3), end=report_date
     )
     mo.hstack(items=[_table], justify="start", wrap=True)
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -135,6 +145,7 @@ def md_top():
 
     Switch2では「ゼルダの伝説 時のオカリナ」が35,295本で2位に入りました。次々回の12月6日集計には、Switch2の「ドラクエモンスターズ4」と「モンスターハンターワイルズ(Switch2版)」が入ります。12月の第1週に本体をどこまで押し上げられるか注目です。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -142,6 +153,7 @@ def md_weekly_sales_trend():
     mo.md(r"""
     ## 週販推移
     """)
+    return
 
 
 @app.cell
@@ -159,12 +171,15 @@ def weekly_sales_trend(report_date: datetime):
     weekly_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[weekly_chart], justify="start")
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_weekly_sales_trend_1():
     mo.md(r"""
-
+ 
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -172,6 +187,7 @@ def md_weekly_sales_trend_2():
     mo.md(r"""
     ### 週販推移(拡大)
     """)
+    return
 
 
 @app.cell
@@ -190,6 +206,8 @@ def weekly_sales_trend_2(report_date: datetime):
     weekly_big_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[weekly_big_chart], justify="start")
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_weekly_chart():
@@ -198,6 +216,7 @@ def md_weekly_chart():
 
     Switch2の週販は3週連続で減少しています。4週平均は46,508台から50,264台に上がりましたが、比較的少なかった10月25日集計が平均から外れたためで、直近の折れ線は下向きです。Switchは週販が反発しても4週平均は4,779台まで低下し、Xbox Series X|Sは4週平均が898台に上昇しました。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -205,13 +224,15 @@ def md_yearly_cumulative_comparison_title():
     mo.md(r"""
     ## 年間累計比較
     """)
+    return
 
 
 @app.cell(hide_code=True)
 def md_yearly_cumulative_comparison_1():
     mo.md(r"""
-
+ 
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -219,13 +240,14 @@ def md_ps5_yearly_cumulative_title():
     mo.md(r"""
     ### PlayStation 5(2024年, 2025年, 2026年)
     """)
+    return
 
 
 @app.cell
 def ps5_yearly_cumulative_chart(ps5_latest):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("PS5", 2024), ("PS5", 2025), ("PS5", 2026)],
-        annotation_level=4,
+        annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
 
@@ -244,6 +266,8 @@ def ps5_yearly_cumulative_chart(ps5_latest):
     ps5_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[ps5_yearly_cumulative_chart], justify="start")
 
+    return
+
 
 @app.cell
 def ps5_heatmap_chart():
@@ -255,6 +279,8 @@ def ps5_heatmap_chart():
     )
     ps5_heatmap_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[ps5_heatmap_chart], justify="start")
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -268,13 +294,15 @@ def md_ps5_yearly():
 
     「GTAVI」発売後も本体需要が続き、次週にPS5が2万台、その後4週を平均1.2万台で販売した場合、Switchが足元のペースならPS5が約1,500台差で上回る計算です。新色も同日に出たため、まずは翌週にどこまで販売が残るかに注目です。
     """)
+    return
 
 
 @app.cell(hide_code=True)
 def _():
     mo.md(r"""
-
+ 
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -282,13 +310,14 @@ def md_switch_yearly_cumulative_title():
     mo.md(r"""
     ### Switch(2024年, 2025年, 2026年)
     """)
+    return
 
 
 @app.cell
 def switch_yearly_cumulative_chart(switch_latest):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("NSW", 2024), ("NSW", 2025), ("NSW", 2026)],
-        annotation_level=4,
+        annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
     _chart = g.chart_line_guide(
@@ -306,6 +335,8 @@ def switch_yearly_cumulative_chart(switch_latest):
     switch_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch_yearly_cumulative_chart], justify="start")
 
+    return
+
 
 @app.cell
 def switch_heatmap_chart():
@@ -318,6 +349,8 @@ def switch_heatmap_chart():
     switch_heatmap_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch_heatmap_chart], justify="start")
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_switch_yearly():
@@ -326,6 +359,7 @@ def md_switch_yearly():
 
     任天堂の世界向け出荷計画を前年の季節配分と今上期の日本比率で按分すると、国内10～12月の参考規模は約13.4万台です。ファミ通ベースの国内実売は8週で42,400台。残り5週で同規模に達するには週平均約1.8万台が必要で、足元の4週平均の約3.8倍に当たります。会社の販売計画と店頭推計では集計対象が異なるため、ここでは規模の目安として比べています。[任天堂の決算説明資料](https://www.nintendo.co.jp/ir/pdf/2026/261105_3.pdf#page=15)
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -333,13 +367,14 @@ def switch2_yearly_cumulative_title():
     mo.md(r"""
     ### Switch2(2025年, 2026年)
     """)
+    return
 
 
 @app.cell
 def switch2_yearly_cumulative_chart(switch2_latest):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("NS2", 2025), ("NS2", 2026)],
-        annotation_level=2,
+        annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
 
@@ -358,6 +393,8 @@ def switch2_yearly_cumulative_chart(switch2_latest):
     switch2_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch2_yearly_cumulative_chart], justify="start")
 
+    return
+
 
 @app.cell
 def switch2_heatmap_chart():
@@ -371,6 +408,8 @@ def switch2_heatmap_chart():
     switch2_heatmap_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch2_heatmap_chart], justify="start")
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_switch2_yearly():
@@ -381,6 +420,7 @@ def md_switch2_yearly():
 
     年内に国内累計700万台へ届くには、12月27日集計までに346,325台、週平均69,265台の積み上げが必要です。52週平均で進めば発売82週で到達します。Switchの97週、PS5の252週より早い一方、足元の月内ペースからは加速が必要です。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -388,6 +428,7 @@ def md_monthly_sales_trend_title():
     mo.md(r"""
     ## 月間販売推移
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -395,6 +436,7 @@ def md_ns2_monthly_sales_title():
     mo.md(r"""
     ### Nintendo Switch2: 月間販売台数
     """)
+    return
 
 
 @app.cell
@@ -407,6 +449,7 @@ def switch2_monthly_sales_chart(report_date: datetime):
     ns2_df = switch2_monthly_bar.dataframe
     ns2_df_pivot = ns2_df.pivot(index="month", on="year", values="monthly_units")
     mo.vstack(items=[switch2_monthly_bar], justify="start")
+
     return (ns2_df_pivot,)
 
 
@@ -420,6 +463,8 @@ def switch2_monthly_sales_table(ns2_df_pivot, report_date: datetime):
     )
     g.style_df(g.rename_columns(my_ns2_df2))
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_switch2_monthly():
@@ -428,6 +473,7 @@ def md_switch2_monthly():
 
     最終週も今週並みなら11月は約23.8万台、11月の週平均を維持すれば約25.1万台です。月間25万台に届くには最終週に48,944台が必要です。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -435,6 +481,7 @@ def md_switch_monthly_sales_title():
     mo.md(r"""
     ### Nintendo Switch: 月間販売台数
     """)
+    return
 
 
 @app.cell
@@ -447,6 +494,7 @@ def switch_monthly_sales_chart(report_date: datetime):
     ns_df = switch_monthly_bar.dataframe
     ns_df_pivot = ns_df.pivot(index="month", on="year", values="monthly_units")
     mo.vstack(items=[switch_monthly_bar], justify="start")
+
     return (ns_df_pivot,)
 
 
@@ -459,6 +507,8 @@ def switch_monthly_sales_table(ns_df_pivot, report_date: datetime):
     )
     g.style_df(g.rename_columns(my_ns_df2))
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_switch_monthly():
@@ -467,6 +517,7 @@ def md_switch_monthly():
 
     最終週に4,166台で10月の月間販売と並びます。今週と同じ台数なら11月は23,479台となり、10月を196台上回る計算です。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -474,6 +525,7 @@ def md_ps5_monthly_sales_title():
     mo.md(r"""
     ### PlayStation 5: 月間販売台数
     """)
+    return
 
 
 @app.cell
@@ -486,6 +538,7 @@ def ps5_monthly_sales_chart(report_date: datetime):
     ps5_df = ps5_monthly_bar.dataframe
     ps5_df_pivot = ps5_df.pivot(index="month", on="year", values="monthly_units")
     mo.vstack(items=[ps5_monthly_bar], justify="start")
+
     return (ps5_df_pivot,)
 
 
@@ -498,6 +551,8 @@ def ps5_monthly_sales_table(ps5_df_pivot, report_date: datetime):
     )
     g.style_df(g.rename_columns(my_ps5_df2))
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_ps5_monthly():
@@ -507,6 +562,7 @@ def md_ps5_monthly():
     発売週の本体増加30,336台のうち、29,914台をデジタル・エディション（DE）が占めました。DEは40,362台、Proも前週の594台から1,031台に伸び、ディスク搭載の通常モデルは79台にとどまりました。DEの新色とソフトの購入が重なりやすい条件に加え、
     GTAVIの快適なプレイ環境を求めるユーザによりProにも伸びが見られました。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -514,6 +570,7 @@ def _():
     mo.md(r"""
     ### Xbox Series X|S: 月間販売台数
     """)
+    return
 
 
 @app.cell
@@ -526,6 +583,7 @@ def xsx_monthly_sales_chart(report_date: datetime):
     xsx_df = xsx_monthly_bar.dataframe
     xsx_df_pivot = xsx_df.pivot(index="month", on="year", values="monthly_units")
     mo.vstack(items=[xsx_monthly_bar], justify="start")
+
     return (xsx_df_pivot,)
 
 
@@ -538,6 +596,8 @@ def xsx_monthly_sales_table(report_date: datetime, xsx_df_pivot):
     )
     g.style_df(g.rename_columns(my_xsx_df2))
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_xsx_monthly():
@@ -546,6 +606,7 @@ def md_xsx_monthly():
 
     発売週の増加はシリーズ全体で44台でした。Series Xデジタル版は338台から462台に増えましたが、通常のSeries Xは331台から232台に減り、シリーズ全体では11月8日の1,241台を下回っています。「GTAVI」のXbox版はファミ通の上位10本に入っておらず、ストアで直接購入された本数も分からないため、国内のソフト販売規模は見積もれません。少なくとも、本体週販に出た上積みは小幅でした。[ファミ通の販売集計](https://www.famitsu.com/article/202611/95209)
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -553,6 +614,7 @@ def md_cumulative_sales_trend_title():
     mo.md(r"""
     ## 累計販売推移
     """)
+    return
 
 
 @app.cell
@@ -561,7 +623,7 @@ def cumulative_sales_trend_chart(report_date: datetime):
         hw=["NSW", "NS2", "PS5", "XSX"],
         begin=datetime(2017, 3, 1),
         end=report_date,
-        annotation_level=2,
+        annotation_level=1,
         multi_line=True,
         mode="week",
         padding_end=6,
@@ -569,12 +631,15 @@ def cumulative_sales_trend_chart(report_date: datetime):
     cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[cumulative_chart], justify="start")
 
+    return
+
 
 @app.cell(hide_code=True)
 def _():
     mo.md(r"""
     ### 累計販売推移(Switch2, PS5拡大)
     """)
+    return
 
 
 @app.cell
@@ -616,6 +681,8 @@ def switch2_ps5_cumulative_chart(
     _chart_ns2_cumulative = mo.ui.altair_chart(_chart)
     _chart_ns2_cumulative
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_cumulative_ps5_switch2():
@@ -626,12 +693,15 @@ def md_cumulative_ps5_switch2():
 
     それぞれの52週平均が続く場合、国内累計800万台に達するのは、PS5は週13,250台で10週後の2027年1月31日集計、Switch2は週72,748台で19週後の2027年4月4日集計の見込みです。
     """)
+    return
 
 
 @app.cell
 def md_ns2_sales_weeks_title(switch2_latest):
     _ns2_weeks = switch2_latest["index_week"]
     mo.md(f"### Switch2: {_ns2_weeks}週目の累計状況")
+
+    return
 
 
 @app.cell
@@ -663,6 +733,8 @@ def ns2_cumulative_delta_chart(ns2_info):
     cd_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[cd_chart], justify="start")
 
+    return
+
 
 @app.cell
 def cumulative_top_chart(hard_sales_all_df: pl.DataFrame, ns2_info):
@@ -674,6 +746,8 @@ def cumulative_top_chart(hard_sales_all_df: pl.DataFrame, ns2_info):
     )
     g.style_df(g.rename_columns(cumulative_tops_df))
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_cumulative_top():
@@ -682,6 +756,7 @@ def md_cumulative_top():
 
     前世代のSwitchに対しては、同じ77週で約173万台先行しています。週販ではSwitchが53,536台とこの週のSwitch2を上回り、2機種の累計差は先週より約1.7万台縮まりました。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -689,6 +764,7 @@ def md_yearly_sales_title():
     mo.md(r"""
     ## 年単位の状況
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -696,6 +772,7 @@ def md_quarterly_title():
     mo.md(r"""
     ### 四半期ごとの状況
     """)
+    return
 
 
 @app.cell
@@ -706,6 +783,8 @@ def quarterly_sales_chart():
     quarter_chart = mo.ui.altair_chart(_c1)
     mo.vstack([quarter_chart])
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_quarterly():
@@ -714,6 +793,7 @@ def md_quarterly():
 
     2024年の10～12月期に並ぶには、残り5週で872,551台、週平均約17.5万台が必要です。今期ここまでの週平均約5.9万台の約3倍に当たります。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -721,6 +801,7 @@ def _():
     mo.md(r"""
     ### 機種ごとの状況
     """)
+    return
 
 
 @app.cell
@@ -735,6 +816,7 @@ def yearly_sales_chart(report_date: datetime):
     )
     year_df = yearly_bar.dataframe
     mo.vstack(items=[yearly_bar], justify="start")
+
     return (year_df,)
 
 
@@ -746,6 +828,8 @@ def yearly_sales_table(year_df):
     )
     g.style_df(year_pivot_df)
 
+    return
+
 
 @app.cell(hide_code=True)
 def md_yearly_hard():
@@ -754,6 +838,7 @@ def md_yearly_hard():
 
     前年同時期との約91.8万台の差のうち、Switchの減少が約71.8万台、PS5の減少が約19.0万台を占めます。Switch2は前年とほぼ同じため、世代交代による旧機種の減少を新機種の増加で補えていないのが今年の市場の特徴です。
     """)
+    return
 
 
 @app.cell(hide_code=True)
@@ -761,6 +846,7 @@ def md_yearly_maker_share_title():
     mo.md(r"""
     ### 年単位のメーカーシェア
     """)
+    return
 
 
 @app.cell
@@ -768,6 +854,8 @@ def yearly_maker_share_chart():
     _chart = g.chart_hbar_yearly_share_by_maker(date(2015, 1, 1), date(2026, 12, 31))
     share_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[share_chart], justify="start")
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -777,6 +865,7 @@ def md_yearly_maker_share():
 
     主要4機種の52週平均を残り5週に当てはめると、年末のシェアは任天堂85.6%、ソニー13.9%、マイクロソフト0.5%です。任天堂は前年通年の85.3%をわずかに上回る見通しです。
     """)
+    return
 
 
 @app.cell
@@ -910,6 +999,8 @@ def report_metadata():
          """,
         },
     ]
+
+    return
 
 
 if __name__ == "__main__":
