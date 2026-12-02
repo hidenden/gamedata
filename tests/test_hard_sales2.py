@@ -96,7 +96,8 @@ def test_reads_base_tables_only_and_refreshes_cache(sales_db):
     assert_frame_equal(cached, refreshed, check_exact=True)
 
 
-def test_all_loaders_match_exported_parquet(sales_db, tmp_path, monkeypatch):
+@pytest.mark.parametrize("stored_level", [5, 40])
+def test_all_loaders_match_exported_parquet(sales_db, tmp_path, monkeypatch, stored_level):
     monkeypatch.setattr(hard_annotation, "_annotation_dataframe", None)
     with closing(sqlite3.connect(sales_db)) as conn:
         conn.executescript("""
@@ -104,11 +105,15 @@ def test_all_loaders_match_exported_parquet(sales_db, tmp_path, monkeypatch):
                 id INTEGER PRIMARY KEY, date TEXT, report_date TEXT,
                 hw TEXT, note TEXT, level INTEGER, "desc" TEXT
             );
-            INSERT INTO gamehard_annotation
-            VALUES (1, '2024-01-07', '2024-01-07', 'A', '新年', 5, NULL);
             INSERT INTO gamehard_weekly (id, report_date, period_date, hw, units, adjust_units)
             VALUES ('2024-01-07_A', '2024-01-07', 14, 'A', 31, -3);
         """)
+        conn.execute(
+            "INSERT INTO gamehard_annotation VALUES "
+            "(1, '2024-01-07', '2024-01-07', 'A', '新年', ?, NULL)",
+            (stored_level,),
+        )
+        conn.commit()
 
     def load_all():
         return (
@@ -118,6 +123,7 @@ def test_all_loaders_match_exported_parquet(sales_db, tmp_path, monkeypatch):
         )
 
     expected = load_all()
+    assert expected[2]["level"].to_list() == [stored_level]
     exporter = DATABASE.parent / "dashboard/tools/export_parquet.py"
     runpy.run_path(str(exporter))["export_snapshot"](sales_db, tmp_path)
     weekly = pl.read_parquet(tmp_path / "gamehard_weekly.parquet")

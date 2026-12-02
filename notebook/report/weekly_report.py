@@ -152,7 +152,7 @@ def weekly_sales_trend(report_date: datetime):
         hw=["NSW", "NS2", "PS5", "XSX"],
         begin=_begin,
         end=_end,
-        annotation_level=32,
+        annotation_level=4,
         padding_end=2,
     )
 
@@ -182,7 +182,7 @@ def weekly_sales_trend_2(report_date: datetime):
         hw=["NSW", "PS5", "XSX", "NS2"],
         begin=_begin,
         end=_end,
-        annotation_level=30,
+        annotation_level=3,
         ymax=75000,
         padding_end=1,
         value_label=True,
@@ -225,7 +225,7 @@ def md_ps5_yearly_cumulative_title():
 def ps5_yearly_cumulative_chart(ps5_latest):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("PS5", 2024), ("PS5", 2025), ("PS5", 2026)],
-        annotation_level=31,
+        annotation_level=4,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
 
@@ -288,7 +288,7 @@ def md_switch_yearly_cumulative_title():
 def switch_yearly_cumulative_chart(switch_latest):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("NSW", 2024), ("NSW", 2025), ("NSW", 2026)],
-        annotation_level=39,
+        annotation_level=4,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
     _chart = g.chart_line_guide(
@@ -339,7 +339,7 @@ def switch2_yearly_cumulative_title():
 def switch2_yearly_cumulative_chart(switch2_latest):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("NS2", 2025), ("NS2", 2026)],
-        annotation_level=19,
+        annotation_level=2,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
 
@@ -561,7 +561,7 @@ def cumulative_sales_trend_chart(report_date: datetime):
         hw=["NSW", "NS2", "PS5", "XSX"],
         begin=datetime(2017, 3, 1),
         end=report_date,
-        annotation_level=12,
+        annotation_level=2,
         multi_line=True,
         mode="week",
         padding_end=6,
@@ -587,7 +587,7 @@ def switch2_ps5_cumulative_chart(
         hw=["NS2", "PS5"],
         begin=datetime(2025, 5, 20),
         end=datetime(2026, 12, 31),
-        annotation_level=19,
+        annotation_level=2,
         multi_line=True,
         mode="week",
         padding_end=36,
@@ -645,7 +645,7 @@ def ns2_cumulative_delta_chart(ns2_info):
             "GBA",
         ],
         end=ns2_info["sales_weeks"] + 20,
-        annotation_level=18,
+        annotation_level=2,
         mode="week",
         with_point=False,
         multi_line=True,

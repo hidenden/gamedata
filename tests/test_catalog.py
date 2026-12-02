@@ -70,16 +70,12 @@ def test_annotation_contract(sample_info_df):
 @pytest.mark.parametrize(
     ("level", "label", "priority"),
     [
-        (0, "数年に一度のイベント", "mention_when_relevant"),
-        (9, "数年に一度のイベント", "mention_when_relevant"),
-        (10, "年一のイベント", "mention_when_relevant"),
-        (19, "年一のイベント", "mention_when_relevant"),
-        (20, "四半期に一度のイベント", "mention_if_explanatory"),
-        (29, "四半期に一度のイベント", "mention_if_explanatory"),
-        (30, "月一イベント", "usually_omit"),
-        (39, "月一イベント", "usually_omit"),
-        (40, "週イベント・軽微な出来事", "omit_unless_article_topic"),
-        (51, "週イベント・軽微な出来事", "omit_unless_article_topic"),
+        (0, "非表示", "disabled"),
+        (1, "年に3件", "mention_when_relevant"),
+        (2, "年に6件", "mention_when_relevant"),
+        (3, "月に1件", "mention_if_explanatory"),
+        (4, "月に2件", "usually_omit"),
+        (5, "全件表示", "omit_unless_article_topic"),
     ],
 )
 def test_annotation_level_policy_and_guidance(level, label, priority):
@@ -91,13 +87,13 @@ def test_annotation_level_policy_and_guidance(level, label, priority):
     result = catalog.annotation_level_guidance(level)
     assert result["label"] == label
     assert result["editorial_priority"] == priority
-    assert result["should_mention"] == (level < 20)
+    assert result["should_mention"] == (1 <= level <= 2)
 
-    if 20 <= level < 30:
+    if level == 3:
         assert catalog.annotation_level_guidance(
             level, explains_sales_change=True
         )["should_mention"]
-    if level >= 30:
+    if level >= 4:
         assert catalog.annotation_level_guidance(level, is_article_topic=True)[
             "should_mention"
         ]
@@ -111,8 +107,10 @@ def test_annotation_level_guidance_validation_and_discovery():
         catalog.annotation_level_guidance(True)
     with pytest.raises(ValueError):
         catalog.annotation_level_guidance(-1)
+    with pytest.raises(ValueError):
+        catalog.annotation_level_guidance(6)
     with pytest.raises(TypeError):
-        catalog.annotation_level_guidance(20, related_hardware="yes")
+        catalog.annotation_level_guidance(2, related_hardware="yes")
 
     assert catalog.search("注釈レベル", kind="guide")["items"][0]["id"] == (
         "guide:annotation_levels"

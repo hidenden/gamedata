@@ -153,7 +153,7 @@ _annotation_columns = {
     ),
     "level": column(
         "Int64",
-        "表示優先度。小さいほど長期グラフでも表示する重要な出来事",
+        "表示密度に基づく優先度（1〜5）。表示の上限以下の注釈が対象",
         source="guide:annotation_levels",
     ),
     **{

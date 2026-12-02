@@ -256,9 +256,9 @@ def monthly_overview(alt, g, mo, pl, scope, view):
 
 
 @app.cell(hide_code=True)
-def weekly_annotation_slider(annotations, mo):
+def weekly_annotation_slider(mo):
     annotation_level = mo.ui.slider(
-        start=0, stop=max(30, annotations["level"].max() or 0), step=1, value=30,
+        start=0, stop=5, step=1, value=3,
         show_value=True, label="表示する注釈レベルの上限",
     )
     return (annotation_level,)
@@ -376,7 +376,7 @@ def comparison(
         annotations.filter(
             (pl.col("hw") == _rows["hw"][0])
             & (pl.col("report_date") <= week.value)
-            & (pl.col("level") <= annotation_level.value)
+            & pl.col("level").is_between(1, annotation_level.value)
         )
         .sort(["level", "id"])
     )
@@ -541,7 +541,7 @@ def cumulative_plot(
     mo.stop(cumulative_rows.is_empty(), mo.md("表示範囲に販売記録がありません。"))
     _events = (
         annotations.filter(
-            (pl.col("level") <= annotation_level.value)
+            pl.col("level").is_between(1, annotation_level.value)
             & (pl.col("report_date") <= week.value)
         )
         .sort(["level", "id"])
