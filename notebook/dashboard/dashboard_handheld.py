@@ -24,7 +24,7 @@ def ui_hw_select_01():
     hw_select = g.HwSelect(hw_list=["GBA", "DS", "3DS", "PSP", "Vita", "NSW", "NS2"])
     hw_widget = hw_select.widget
     annotation_level = mo.ui.number(
-        start=1, stop=50, value=20, label="アノテーションレベル"
+        start=0, stop=5, value=2, label="アノテーションレベル"
     )
     mode_select = mo.ui.dropdown(
         options=["week", "month", "quarter", "year"], value="week"

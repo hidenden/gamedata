@@ -87,7 +87,7 @@ def _():
         hw=["NSW", "NS2", "PS5", "XSX"],
         begin=datetime(2017, 3, 1),
         end=date(2026,5,20),
-        annotation_level=8,
+        annotation_level=1,
         multi_line=True,
         mode="month",
     )

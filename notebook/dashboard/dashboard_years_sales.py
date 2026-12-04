@@ -27,14 +27,14 @@ def sales_by_year(year: int, hw=["NS2", "NSW", "PS5"], stacked=False):
         hw=hw,
         begin=begin,
         end=end,
-        annotation_level=20,
+        annotation_level=2,
         multi_line=True,
     )
     chart_cum = g.chart_line_cumulative(
         hw=hw,
         begin=begin,
         end=end,
-        annotation_level=20,
+        annotation_level=2,
         multi_line=True,
     )
     chart2 = g.chart_bar_sales(

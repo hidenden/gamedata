@@ -43,7 +43,7 @@ def latest_date(latest_date):
         options=["week", "month", "quarter", "year"], value="week", label="集計単位"
     )
     ui_annotation = mo.ui.number(
-        start=0, stop=50, step=1, value=20, label="アノテーションレベル"
+        start=0, stop=5, step=1, value=2, label="アノテーションレベル"
     )
     ui_multiline = mo.ui.switch(label="Multi-line tooltip", value=True)
 
