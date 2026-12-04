@@ -1,13 +1,10 @@
 ```text
-$weekly-report-update
+/weekly-report-update
 既存の Marimo セッション http://localhost:2718 を使用して、全記事を更新して。
 
 今週のファミ通の週販記事のURLはこれです｡
-https://www.famitsu.com/article/202611/95209
+https://www.famitsu.com/article/202612/96006
 分析記事生成時の参考にして下さい｡(ただしパクリにならないように注意)
-
-今週はPS5, XBox版のGTAVIの発売週です｡
-GTAVIの販売状況とハード販売台数を関連させた考察を記載して下さい｡
 
 全ての記事更新後に各セルの記事を比較して下さい｡同じ記述が繰り返されている場合は冗長なので､
 表現を変えるか､後続セルでの冗長部分を削除してください｡
