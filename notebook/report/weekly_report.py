@@ -49,7 +49,6 @@ def mode_set():
         alt.theme.enable("edit")
     else:
         alt.theme.enable("publish")
-
     return (is_publish,)
 
 
@@ -57,7 +56,6 @@ def mode_set():
 def load_data():
     hard_sales_all_df: pl.DataFrame = g.load_hard_sales(True)
     annotation_all_df: pl.DataFrame = g.load_hard_annotation(no_cache=True)
-
     return (hard_sales_all_df,)
 
 
@@ -77,7 +75,6 @@ def report_setup(hard_sales_all_df: pl.DataFrame, is_publish):
     [ns2_info, ps5_info, nsw_info] = g.hard_sales_summary(
         hard_sales_all_df, hw=["NS2", "PS5", "NSW"]
     )
-
     return ns2_info, report_date, show_title
 
 
@@ -87,15 +84,12 @@ def _(hard_sales_all_df: pl.DataFrame):
     switch2_latest = _df_latest.filter(pl.col("hw") == "NS2").row(0, named=True)
     switch_latest = _df_latest.filter(pl.col("hw") == "NSW").row(0, named=True)
     ps5_latest = _df_latest.filter(pl.col("hw") == "PS5").row(0, named=True)
-
     return ps5_latest, switch2_latest, switch_latest
 
 
 @app.cell
 def show_title_cell(report_date: datetime, show_title):
     show_title(report_date)
-
-    return
 
 
 @app.cell(hide_code=True)
@@ -104,8 +98,8 @@ def md_prologue():
     * ハードウェアの販売データはファミ通の調査結果を基にしています。
     * 複数週合算の集計値は処理上の都合により、週次値に調整しています｡
     * [過去の週販レポート](../index.html)
+    * [日本のゲーム機販売動向ダッシュボード](../dashboard/)
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -113,7 +107,6 @@ def md_weekly_summary_title():
     mo.md(r"""
     ## 直近4週間のハード売上／累計推移
     """)
-    return
 
 
 @app.cell
@@ -126,26 +119,20 @@ def units_by_date_hw_table(
     )
     mo.hstack(items=[_table], justify="start", wrap=True)
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_top():
     mo.md(r"""
-    11月22日集計の主要4機種は合計83,402台で、前週から43.8%増えました。PS5は41,472台で前週の3.72倍となり、Switch2は36,817台で13.2%減。Switchは4,362台、Xbox Series X|Sは751台と、いずれも前週を上回りました。
+    11月29日集計の主要4機種は合計83,239台（前週比0.2%減）と、前週の83,402台からほぼ横ばいで高水準を保ちました。Switch2は45,182台（前週比22.7%増）と4週ぶりに増加して首位を奪還し、PS5は28,169台（同32.1%減）と反落しつつも2週連続で2万台後半を維持。Switchは9,455台（同2.17倍）へ急伸し、Xbox Series X|Sは433台（同42.3%減）に落ち込みました。
 
-    11月19日発売の「グランド・セフト・オートVI（GTAVI）」は、PS5版が国内のファミ通推計で200,759本を販売し、初登場で首位。Xbox Series X|S版も同日発売でした。国内では、ソフトの初動に合わせてPS5本体も大きく伸びました。「PS5DE日本語版ミッドナイトブラック」も同日に発売され、本体を買うきっかけが重なった週です。[ファミ通の11月16日～22日集計](https://www.famitsu.com/article/202611/95209)
+    ブラックフライデー商戦期と重なった今週、ソフトはPS5版「グランド・セフト・オートVI」が2週目も48,124本（累計248,883本）で首位をキープしています。PS5本体は「PS5DE ミッドナイトブラック・GTAVI(11/19)」の発売週から1.3万台超減らしたものの、デジタル・エディションだけで27,412台を販売しました。限定モデルの在庫がほぼ尽きたとみられる中でも、ソフト由来の本体需要が底堅く残っています。[ファミ通の11月23日～29日集計](https://www.famitsu.com/article/202612/96006)
 
-    ミッドナイトブラックモデルはソニーストアをはじめほとんどの通販サイトで販売終了｡
-    ヨドバシ.comなど一部のサイトに在庫が僅かに残っている状況です｡
-    来週の週販台数に影響があるほどの台数は残っていないと思われます｡
-    来週はGTAVI 2週目の牽引効果のみどこまで台数を維持できるか注目です｡
+    Switch2では「ゼルダの伝説 時のオカリナ」が29,647本（累計688,080本）で2位、「Nintendo Switch Sports Resort」が12,764本（累計139,055本）で3位と定番タイトルが上位を守り、本体販売も反発しました。
+    Switchは手頃なLiteが7,710台と前週（3,158台）から2.4倍超に伸びたことが全体を大きく押し上げています。
+    Siwtch2, Switchともに､ビッグタイトル発売が無い週に上昇しているのは､いよいよ任天堂の年末商戦が到来した感じがします｡
 
-    Xboxに関しては本体牽引効果わずかでした｡日本市場への供給台数がわずかであり､せっかくのチャンスを活かせていません｡
-
-    Switch2では「ゼルダの伝説 時のオカリナ」が35,295本で2位に入りました。次々回の12月6日集計には、Switch2の「ドラクエモンスターズ4」と「モンスターハンターワイルズ(Switch2版)」が入ります。12月の第1週に本体をどこまで押し上げられるか注目です。
+    次回12月6日集計には、Switch2・Switch・PS5向けの「ドラクエモンスターズ4(12/3)」とSwitch2向けの「モンスターハンターワイルズ(12/4)」が入ります。さらに次々回の12月13日集計には3機種向けの「レイトン教授と蒸気の新世界(12/10)」も控えており、12月前半から年末商戦の本番を迎えます。大型タイトルが重なるSwitch2の上積み幅と、PS5の高水準維持に注目です。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -153,7 +140,6 @@ def md_weekly_sales_trend():
     mo.md(r"""
     ## 週販推移
     """)
-    return
 
 
 @app.cell
@@ -171,15 +157,12 @@ def weekly_sales_trend(report_date: datetime):
     weekly_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[weekly_chart], justify="start")
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_weekly_sales_trend_1():
     mo.md(r"""
- 
+
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -187,7 +170,6 @@ def md_weekly_sales_trend_2():
     mo.md(r"""
     ### 週販推移(拡大)
     """)
-    return
 
 
 @app.cell
@@ -206,17 +188,16 @@ def weekly_sales_trend_2(report_date: datetime):
     weekly_big_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[weekly_big_chart], justify="start")
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_weekly_chart():
     mo.md(r"""
-    Switch2発売から77週目にして、PS5が初めて週間販売で上回りました。先週はSwitch2が31,266台先行していましたが、今週はPS5が4,655台上回っています。PlayStationがSwitch/Switch2を上回るのは2025年3月9日集計以来、89週ぶりです。前回はモンスターハンターワイルズ効果で 2025/3/2, 2025/3/9の2週連続でPS5がSwitchを上回りました｡GTVIがこれに匹敵するハード牽引力があるかどうか注目です｡
+    先週（77週目）にPS5へ初めて週間首位を譲ったSwitch2ですが、今週は17,013台の差をつけて1週でトップに返り咲きました。2025年3月のモンハンワイルズ発売時にPS5が2週連続でSwitchを上回った局面と比べると、今回の首位交代は単週にとどまっています。それでもPS5の折れ線は、直近2週のピークが11月中旬までの1万台前半の帯を大きく上回る位置を保っています。
 
-    Switch2の週販は3週連続で減少しています。4週平均は46,508台から50,264台に上がりましたが、比較的少なかった10月25日集計が平均から外れたためで、直近の折れ線は下向きです。Switchは週販が反発しても4週平均は4,779台まで低下し、Xbox Series X|Sは4週平均が898台に上昇しました。
+    折れ線の傾きと移動平均を見ると、Switch2は3週続いた下落基調から上向きに転じたものの、4週平均は高水準だった11月1日集計（68,733台）が外れた影響で50,264台から44,376台へ低下しました。対照的にPS5の4週平均は20,133台から23,119台へ上昇しています。
+
+    Switchは9月6日集計（11,591台）以来12週ぶりに9,000台台へ跳ね上がり、4週平均も4,779台から5,680台へ反発しました。モデル構成を見ると、11月に入って有機ELモデルが週1,000台未満まで縮小したことで、10月後半には4割前後だったLite比率が前週時点で72.4%まで上昇していました。今週は通常版・有機ELがいずれも1,000台未満にとどまる中でLiteが急伸し、比率は81.5%と直近で突出した水準に達しています。Xbox Series X|Sは4週平均が898台から783台へ再び低下し、上振れは一時的にとどまっています。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -224,15 +205,13 @@ def md_yearly_cumulative_comparison_title():
     mo.md(r"""
     ## 年間累計比較
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def md_yearly_cumulative_comparison_1():
     mo.md(r"""
- 
+
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -240,7 +219,6 @@ def md_ps5_yearly_cumulative_title():
     mo.md(r"""
     ### PlayStation 5(2024年, 2025年, 2026年)
     """)
-    return
 
 
 @app.cell
@@ -258,15 +236,13 @@ def ps5_yearly_cumulative_chart(ps5_latest):
             0, named=True
         )["yearly_sum_units"],
         x2=365,
-        y2=637000,
+        y2=651000,
         stroke=[3, 2],
         size=2,
         color="#ff000080",
     )
     ps5_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[ps5_yearly_cumulative_chart], justify="start")
-
-    return
 
 
 @app.cell
@@ -280,29 +256,25 @@ def ps5_heatmap_chart():
     ps5_heatmap_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[ps5_heatmap_chart], justify="start")
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_ps5_yearly():
     mo.md(r"""
-    PS5の2026年累計は570,520台で、前年同時期の760,727台を25.0%、2024年の1,292,270台を55.9%下回ります。前年との差は先週の27%弱から縮まりました。過去の据置機と比べると、2014年のPS3（415,204台）を上回り、2018年のPS4（1,375,108台）には届いていません。
+    PS5の2026年累計は598,689台となり、年間60万台目前まで積み上げました。前年同時期（796,513台）を24.8%、2024年同時期（1,330,430台）を55.0%下回りますが、前年差の割合は先週の25.0%からわずかに縮小しています。過去の据置機との同時期比較では、2014年のPS3（419,973台）を上回り、2018年のPS4（1,393,909台）には届いていません。
 
-    残り5週を52週平均の13,250台で進むと、年末は約63.7万台で、前年通年から27.6%減る計算です。発売以来の累計800万台までは残り131,270台です。同じペースなら2027年1月31日集計で到達し、年内に達するには週平均26,254台が必要です。
+    残り4週を52週平均の13,103台で進むと、年末は約65.1万台（前年通年比25.9%減）の計算です。52週の集計窓から前年11月30日の35,786台が抜けて週平均自体は小幅に下がったものの、今週の実績が平均を大きく上回ったため、年末見通しは先週の約63.7万台から約1.4万台上振れました。
 
-    年間販売では、PS5はSwitchの613,099台に42,579台差まで迫りました。残り5週で週平均8,516台以上の差をつければ逆転します。Switchが直近4週平均の4,779台前後で推移するなら、PS5は週平均約1.33万台が目安です。Switchが年末商戦で週平均8,000台まで伸びる場合は、PS5にも約1.65万台が必要になります。
+    発売以来の累計800万台までは残り103,101台です。52週平均ペースなら8週後の2027年1月24日集計で到達し、先週見込みから1週早まりました。年内に達するには残り4週で週平均25,775台が必要で、今週並みの水準を12月いっぱい保てるかが条件になります。
 
-    「GTAVI」発売後も本体需要が続き、次週にPS5が2万台、その後4週を平均1.2万台で販売した場合、Switchが足元のペースならPS5が約1,500台差で上回る計算です。新色も同日に出たため、まずは翌週にどこまで販売が残るかに注目です。
+    年間販売でのSwitch（622,554台）との差は23,865台まで縮まり、先週の42,579台差から半分近くに詰めています。残り4週で週平均5,966台以上の差をつければ逆転します。Switchが直近4週平均の5,680台前後で推移するならPS5は週約1.16万台、Switchが年末商戦で週1万台前後まで伸びた場合でもPS5は週約1.6万台が逆転の目安です。
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _():
     mo.md(r"""
- 
+
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -310,7 +282,6 @@ def md_switch_yearly_cumulative_title():
     mo.md(r"""
     ### Switch(2024年, 2025年, 2026年)
     """)
-    return
 
 
 @app.cell
@@ -327,15 +298,13 @@ def switch_yearly_cumulative_chart(switch_latest):
             0, named=True
         )["yearly_sum_units"],
         x2=365,
-        y2=690000,
+        y2=682000,
         stroke=[3, 2],
         size=2,
         color="#ff000080",
     )
     switch_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch_yearly_cumulative_chart], justify="start")
-
-    return
 
 
 @app.cell
@@ -349,17 +318,14 @@ def switch_heatmap_chart():
     switch_heatmap_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch_heatmap_chart], justify="start")
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_switch_yearly():
     mo.md(r"""
-    Switchの2026年累計は613,099台です。前年同時期から54.0%減、2024年から76.9%減となりました。52週平均の15,424台を残り5週に当てはめると、年間約69.0万台で、前年通年の半分を下回ります。
+    Switchの2026年累計は622,554台です。前年同時期（1,366,765台）から54.5%減、2024年同時期（2,748,594台）から77.4%減となりました。残り4週に52週平均の14,926台を当てはめると年末は約68.2万台（先週見通しの約69.0万台から小幅下方修正）で、前年通年（1,520,384台）の45%弱にとどまる計算です。
 
-    任天堂の世界向け出荷計画を前年の季節配分と今上期の日本比率で按分すると、国内10～12月の参考規模は約13.4万台です。ファミ通ベースの国内実売は8週で42,400台。残り5週で同規模に達するには週平均約1.8万台が必要で、足元の4週平均の約3.8倍に当たります。会社の販売計画と店頭推計では集計対象が異なるため、ここでは規模の目安として比べています。[任天堂の決算説明資料](https://www.nintendo.co.jp/ir/pdf/2026/261105_3.pdf#page=15)
+    任天堂の世界向け出荷計画を前年の季節配分と今上期の日本比率で按分した国内10～12月の参考規模は約13.4万台です。ファミ通ベースの国内実売は9週で51,855台となっており、残り4週で同規模に届くには週平均約2.05万台（直近4週平均の約3.6倍）が必要です。会社の出荷計画と店頭推計では集計対象が異なるため規模の目安として見ていますが、年末の上積み幅が焦点になります。[任天堂の決算説明資料](https://www.nintendo.co.jp/ir/pdf/2026/261105_3.pdf#page=15)
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -367,7 +333,6 @@ def switch2_yearly_cumulative_title():
     mo.md(r"""
     ### Switch2(2025年, 2026年)
     """)
-    return
 
 
 @app.cell
@@ -385,15 +350,13 @@ def switch2_yearly_cumulative_chart(switch2_latest):
             0, named=True
         )["yearly_sum_units"],
         x2=365,
-        y2=3230000,
+        y2=3200000,
         stroke=[3, 2],
         size=2,
         color="#ffa00080",
     )
     switch2_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch2_yearly_cumulative_chart], justify="start")
-
-    return
 
 
 @app.cell
@@ -408,19 +371,16 @@ def switch2_heatmap_chart():
     switch2_heatmap_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch2_heatmap_chart], justify="start")
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_switch2_yearly():
     mo.md(r"""
-    Switch2は年累計で2,869,608台を販売しました。先週までの約8.9万台のリードが消え、前年同時期までの販売台数を1,150台下回りました。残り5週を52週平均の72,748台で進むと、年間約323万台で、初年の約378万台から14.6%減る計算です。
+    Switch2の2026年累計は2,914,790台です。前年同時期（2,968,435台）との差は53,645台（1.8%減）となり、前年11月30日に97,677台を売った反動もあってマイナス幅が先週の1,150台から広がりました。残り4週を52週平均の71,739台で進むと年末は約320万台（先週見通しの約323万台から小幅減）で、初年の約378万台から15.4%減る計算です。
 
-    国内10～12月の実売は8週で293,322台です。前回と同じ試算では、地域配分に日本比率21.9%を使った場合の参考規模が約161.6万台、28.3%の場合が約209万台です。残り5週に必要な週平均はそれぞれ約26.5万台と約35.9万台で、前年の残り5週平均の約18.3万台を大きく上回ります。[任天堂の決算説明資料](https://www.nintendo.co.jp/ir/pdf/2026/261105_3.pdf#page=15)
+    国内10～12月の実売は9週で338,504台です。決算説明資料をもとにした参考規模（日本比率21.9%で約161.6万台、28.3%で約209万台）に残り4週で並ぶには、それぞれ週平均約31.9万台と約43.8万台が要ります。前年12月4週の平均（約20.4万台）を大きく超える水準です。[任天堂の決算説明資料](https://www.nintendo.co.jp/ir/pdf/2026/261105_3.pdf#page=15)
 
-    年内に国内累計700万台へ届くには、12月27日集計までに346,325台、週平均69,265台の積み上げが必要です。52週平均で進めば発売82週で到達します。Switchの97週、PS5の252週より早い一方、足元の月内ペースからは加速が必要です。
+    発売以来の国内累計700万台までは残り301,143台です。年内の12月27日集計までに届くには残り4週で週平均75,286台が必要になります。52週平均のままだと5週後の2027年1月3日集計（発売83週）となりますが、12月の販売ピークで年内82週到達をうかがう位置です。いずれにせよ、Switchの97週、PS5の252週を大きく上回るペースを維持しています。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -428,7 +388,6 @@ def md_monthly_sales_trend_title():
     mo.md(r"""
     ## 月間販売推移
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -436,7 +395,6 @@ def md_ns2_monthly_sales_title():
     mo.md(r"""
     ### Nintendo Switch2: 月間販売台数
     """)
-    return
 
 
 @app.cell
@@ -449,7 +407,6 @@ def switch2_monthly_sales_chart(report_date: datetime):
     ns2_df = switch2_monthly_bar.dataframe
     ns2_df_pivot = ns2_df.pivot(index="month", on="year", values="monthly_units")
     mo.vstack(items=[switch2_monthly_bar], justify="start")
-
     return (ns2_df_pivot,)
 
 
@@ -463,17 +420,14 @@ def switch2_monthly_sales_table(ns2_df_pivot, report_date: datetime):
     )
     g.style_df(g.rename_columns(my_ns2_df2))
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_switch2_monthly():
     mo.md(r"""
-    Switch2は11月の4週で201,056台を販売し、10月通月の約2.18倍になりました。前年11月の最初の4週は402,737台だったため、同じ週数の比較では50.1%減です。今月は初週が約6.9万台だったのに対し、第4週は3万台台まで下がっています。
+    11月最終週を終え、Switch2の月間販売は5週合計で246,238台（週平均49,248台）となりました。4週集計だった10月（92,266台）の2.67倍、週平均でも2.13倍へと大きく回復し、5月以来となる月間20万台超えです。一方、前年11月（5週で500,414台）と比べると50.8%減となりました。
 
-    最終週も今週並みなら11月は約23.8万台、11月の週平均を維持すれば約25.1万台です。月間25万台に届くには最終週に48,944台が必要です。
+    月内は初週の68,733台をピークに第4週の36,817台まで3週連続で減速したものの、最終週の持ち直しで月間25万台にあと3,762台まで迫って締めくくりました。前年12月は4週で815,632台と月間規模が一段跳ね上がっただけに、12月商戦での加速幅が次の見どころです。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -481,7 +435,6 @@ def md_switch_monthly_sales_title():
     mo.md(r"""
     ### Nintendo Switch: 月間販売台数
     """)
-    return
 
 
 @app.cell
@@ -494,7 +447,6 @@ def switch_monthly_sales_chart(report_date: datetime):
     ns_df = switch_monthly_bar.dataframe
     ns_df_pivot = ns_df.pivot(index="month", on="year", values="monthly_units")
     mo.vstack(items=[switch_monthly_bar], justify="start")
-
     return (ns_df_pivot,)
 
 
@@ -507,17 +459,14 @@ def switch_monthly_sales_table(ns_df_pivot, report_date: datetime):
     )
     g.style_df(g.rename_columns(my_ns_df2))
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_switch_monthly():
     mo.md(r"""
-    Switchの11月は4週で19,117台となり、前年の同じ4週より81.4%少なく、週平均でも10月を17.9%下回ります。今週はLiteが前週から961台増え、通常版と有機ELモデルの減少を補いました。
+    Switchの11月は5週合計で28,572台（週平均5,714台）でした。5週集計のため10月（4週で23,283台）を22.7%上回りましたが、週平均では10月の5,821台から1.8%減とほぼ横ばいです。前年11月（5週で138,018台）に対しては79.3%減と約5分の1の水準が続いています。
 
-    最終週に4,166台で10月の月間販売と並びます。今週と同じ台数なら11月は23,479台となり、10月を196台上回る計算です。
+    月内では第3週に3,754台まで落ち込んだものの、最終週だけで月間合計の約3分の1を稼ぎ、10月通月を上回る水準まで押し上げました。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -525,7 +474,6 @@ def md_ps5_monthly_sales_title():
     mo.md(r"""
     ### PlayStation 5: 月間販売台数
     """)
-    return
 
 
 @app.cell
@@ -538,7 +486,6 @@ def ps5_monthly_sales_chart(report_date: datetime):
     ps5_df = ps5_monthly_bar.dataframe
     ps5_df_pivot = ps5_df.pivot(index="month", on="year", values="monthly_units")
     mo.vstack(items=[ps5_monthly_bar], justify="start")
-
     return (ps5_df_pivot,)
 
 
@@ -551,18 +498,14 @@ def ps5_monthly_sales_table(ps5_df_pivot, report_date: datetime):
     )
     g.style_df(g.rename_columns(my_ps5_df2))
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_ps5_monthly():
     mo.md(r"""
-    PS5の11月は4週で80,533台に達し、前年の同じ4週より38.7%多く、週平均は10月比56.8%増です。前年11月通月の93,852台に並ぶには、最終週に13,319台が必要です。
+    PS5の11月は5週合計で108,702台（週平均21,740台）に達し、2025年3月（218,300台）以来20ヶ月ぶりに月間10万台の大台を突破しました。10月（4週で51,354台）の2.12倍（週平均69.3%増）、前年11月（5週で93,852台）比でも15.8%増となり、前年同月超えは8月以来3ヶ月ぶりです。
 
-    発売週の本体増加30,336台のうち、29,914台をデジタル・エディション（DE）が占めました。DEは40,362台、Proも前週の594台から1,031台に伸び、ディスク搭載の通常モデルは79台にとどまりました。DEの新色とソフトの購入が重なりやすい条件に加え、
-    GTAVIの快適なプレイ環境を求めるユーザによりProにも伸びが見られました。
+    前半3週は1万台台前半で推移していましたが、後半2週だけで69,641台と月間全体の64.1%を占めました。モデル構成では後半2週を通じてDEが圧倒的な主軸となり、Proも最終週669台（発売週1,031台）と通常版（88台）を大きく上回っています。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -570,7 +513,6 @@ def _():
     mo.md(r"""
     ### Xbox Series X|S: 月間販売台数
     """)
-    return
 
 
 @app.cell
@@ -583,7 +525,6 @@ def xsx_monthly_sales_chart(report_date: datetime):
     xsx_df = xsx_monthly_bar.dataframe
     xsx_df_pivot = xsx_df.pivot(index="month", on="year", values="monthly_units")
     mo.vstack(items=[xsx_monthly_bar], justify="start")
-
     return (xsx_df_pivot,)
 
 
@@ -596,17 +537,14 @@ def xsx_monthly_sales_table(report_date: datetime, xsx_df_pivot):
     )
     g.style_df(g.rename_columns(my_xsx_df2))
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_xsx_monthly():
     mo.md(r"""
-    Xbox Series X|Sの11月は4週で3,591台です。前年の同じ4週の約2.1倍、10月通月の約2.1倍で、最終週が今週並みなら月間4,342台になります。
+    Xbox Series X|Sの11月は5週合計で4,024台（週平均805台）となり、2026年の月間最高を更新しました。月間4,000台超えは2025年2月（9,751台）以来21ヶ月ぶりです。10月（4週で1,712台）の2.35倍（週平均88.0%増）、前年11月（5週で1,891台）の2.13倍と大きく伸びています。
 
-    発売週の増加はシリーズ全体で44台でした。Series Xデジタル版は338台から462台に増えましたが、通常のSeries Xは331台から232台に減り、シリーズ全体では11月8日の1,241台を下回っています。「GTAVI」のXbox版はファミ通の上位10本に入っておらず、ストアで直接購入された本数も分からないため、国内のソフト販売規模は見積もれません。少なくとも、本体週販に出た上積みは小幅でした。[ファミ通の販売集計](https://www.famitsu.com/article/202611/95209)
+    ただし月内の山場は前半にあり、11月8日の1,241台など入荷がまとまった週が月間合計を押し上げました。「グランド・セフト・オートVI(11/19)」発売後の後半2週は751台から433台へ減少し、最終週は11月最低にとどまっています。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -614,7 +552,6 @@ def md_cumulative_sales_trend_title():
     mo.md(r"""
     ## 累計販売推移
     """)
-    return
 
 
 @app.cell
@@ -631,15 +568,12 @@ def cumulative_sales_trend_chart(report_date: datetime):
     cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[cumulative_chart], justify="start")
 
-    return
-
 
 @app.cell(hide_code=True)
 def _():
     mo.md(r"""
     ### 累計販売推移(Switch2, PS5拡大)
     """)
-    return
 
 
 @app.cell
@@ -661,8 +595,8 @@ def switch2_ps5_cumulative_chart(
         base_chart=_chart,
         x=report_date.date(),
         y=switch2_latest["sum_units"],
-        x2=date(2027, 1, 31),
-        y2=7800000,
+        x2=date(2027, 4, 25),
+        y2=8210000,
         stroke=[5, 4],
         size=2,
         color="#af000080",
@@ -671,8 +605,8 @@ def switch2_ps5_cumulative_chart(
         base_chart=_chart,
         x=report_date.date(),
         y=ps5_latest["sum_units"],
-        x2=date(2027, 1, 31),
-        y2=7980000,
+        x2=date(2027, 4, 25),
+        y2=8170000,
         stroke=[5, 4],
         size=2,
         color="#0040a080",
@@ -681,27 +615,22 @@ def switch2_ps5_cumulative_chart(
     _chart_ns2_cumulative = mo.ui.altair_chart(_chart)
     _chart_ns2_cumulative
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_cumulative_ps5_switch2():
     mo.md(r"""
-    発売以来の国内累計でPS5は7,868,730台、Switch2は6,653,675台です。この週は両機種の累計差が拡大し、先週の1,210,400台から1,215,055台になりました。
+    発売以来の国内累計はPS5が7,896,899台、Switch2が6,698,857台です。両機種の差は先週の1,215,055台から17,013台縮まって1,198,042台となり、2週ぶりに120万台を割り込みました。
 
-    52週平均ではSwitch2が毎週59,498台ずつ差を縮める計算で、このペースなら21週後の2027年4月18日集計で追いつきます。今週を含む4週平均の差30,131台を使うと41週後の2027年9月5日です。PS5の伸びが翌週以降も続くかで、短期平均を使った見通しは大きく動きます。
+    52週平均の差（Switch2が週58,635台先行）を当てはめると、Switch2がPS5に追いつくのは21週後の2027年4月25日集計で、先週予想から1週後ろへずれました。直近4週平均の差（週21,257台）では57週後の2028年1月2日集計まで大きく延びており、11月後半のPS5急伸が短期ペースの見通しに強く効いています。
 
-    それぞれの52週平均が続く場合、国内累計800万台に達するのは、PS5は週13,250台で10週後の2027年1月31日集計、Switch2は週72,748台で19週後の2027年4月4日集計の見込みです。
+    同じ52週平均で国内累計800万台の到達時期を比べると、先行するPS5（2027年1月後半見込み）に対し、Switch2は19週後の2027年4月11日集計の見込みとなり、約11週差で追う構図です。
     """)
-    return
 
 
 @app.cell
 def md_ns2_sales_weeks_title(switch2_latest):
     _ns2_weeks = switch2_latest["index_week"]
     mo.md(f"### Switch2: {_ns2_weeks}週目の累計状況")
-
-    return
 
 
 @app.cell
@@ -725,15 +654,13 @@ def ns2_cumulative_delta_chart(ns2_info):
         x=ns2_info["sales_weeks"],
         y=ns2_info["total_units"],
         x2=95,
-        y2=7700000,
+        y2=7920000,
         stroke=[2, 3],
         size=2,
         color="#800000",
     )
     cd_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[cd_chart], justify="start")
-
-    return
 
 
 @app.cell
@@ -746,17 +673,14 @@ def cumulative_top_chart(hard_sales_all_df: pl.DataFrame, ns2_info):
     )
     g.style_df(g.rename_columns(cumulative_tops_df))
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_cumulative_top():
     mo.md(r"""
-    Switch2は発売77週時点で歴代3位です。同じ週数でDSが800万台、3DSが700万台を超え、Switch2との差はそれぞれ約144万台、約37万台になりました。次の78週にDSは30万台、3DSも10万台超を積み上げたため、上位との差はさらに広がりやすい局面です。
+    Switch2は発売78週時点でも歴代3位を保っています。同じ78週でDSは単週300,121台（累計8,389,168台）、3DSは108,019台（同7,130,415台）を積み上げたため、Switch2との差はDSが約169万台、3DSが約43万台へと先週から広がりました。DSは次の79週以降も週10万台超を連発しており、当面の首位奪還は遠のいています。まずは次の79週に6万台超を売った2位3DSに対し、年末の上積みでどこまで詰め寄れるかが焦点です。
 
-    前世代のSwitchに対しては、同じ77週で約173万台先行しています。週販ではSwitchが53,536台とこの週のSwitch2を上回り、2機種の累計差は先週より約1.7万台縮まりました。
+    前世代のSwitch（78週累計4,966,243台）に対しては約173万台先行しています。78週単週ではSwitchが46,413台とSwitch2をわずかに上回り、差は先週より1,231台縮まりました。4位のGBA（5,970,964台）とは約73万台のリードを維持しています。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -764,7 +688,6 @@ def md_yearly_sales_title():
     mo.md(r"""
     ## 年単位の状況
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -772,7 +695,6 @@ def md_quarterly_title():
     mo.md(r"""
     ### 四半期ごとの状況
     """)
-    return
 
 
 @app.cell
@@ -783,17 +705,14 @@ def quarterly_sales_chart():
     quarter_chart = mo.ui.altair_chart(_c1)
     mo.vstack([quarter_chart])
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_quarterly():
     mo.md(r"""
-    2026年10～12月期の最初の8週で、国内ハードは472,912台を販売しました。前年の同じ8週に対して56.5%減、2024年に対して34.1%減です。PS5の増加で2024年に対する減少率は先週の37.2%から縮まりました。
+    2026年10～12月期の最初9週で、国内ハードは全機種合計556,151台を販売しました。前年同9週（1,255,792台）比55.7%減、2024年同9週（851,586台）比34.7%減です。前年比の減少幅は先週の56.5%減からわずかに縮まりましたが、2024年比は先週の34.1%減からやや広がりました。
 
-    2024年の10～12月期に並ぶには、残り5週で872,551台、週平均約17.5万台が必要です。今期ここまでの週平均約5.9万台の約3倍に当たります。
+    2024年10～12月期通期（1,345,463台）に並ぶには、残り4週で789,312台、週平均約19.7万台が必要です。ここまでの週平均（約6.2万台）の約3.2倍に当たり、残り4週でどこまでペースを引き上げられるかが四半期着地の分かれ目になります。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -801,7 +720,6 @@ def _():
     mo.md(r"""
     ### 機種ごとの状況
     """)
-    return
 
 
 @app.cell
@@ -816,7 +734,6 @@ def yearly_sales_chart(report_date: datetime):
     )
     year_df = yearly_bar.dataframe
     mo.vstack(items=[yearly_bar], justify="start")
-
     return (year_df,)
 
 
@@ -828,17 +745,14 @@ def yearly_sales_table(year_df):
     )
     g.style_df(year_pivot_df)
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_yearly_hard():
     mo.md(r"""
-    2026年の国内ハード販売は11月22日までに全機種で4,075,713台となりました。前年同時期の4,994,096台より18.4%少なく、2024年同時期は8,481台だけ上回っています。2024年通年の約470万台に並ぶには、残り5週で約62万台が必要です。
+    2026年の国内ハード販売は11月29日までの48週で全機種合計4,158,952台となりました。前年同時期（5,163,071台）を19.4%、約100.4万台下回り、ついに前年差が100万台を超えています。2024年同時期（4,201,486台）に対しても先週は8,481台上回っていたのが今週は42,534台（1.0%）下回る形に転じました。2024年通年（約470万台）に並ぶには残り4週で約53.6万台が必要です。
 
-    前年同時期との約91.8万台の差のうち、Switchの減少が約71.8万台、PS5の減少が約19.0万台を占めます。Switch2は前年とほぼ同じため、世代交代による旧機種の減少を新機種の増加で補えていないのが今年の市場の特徴です。
+    前年同時期との約100.4万台差の内訳は、Switchの減少が約74.4万台、PS5の減少が約19.8万台、Switch2の減少が約5.4万台です。旧機種の縮小に加えて直近でSwitch2も前年を割り込んだことで、市場全体のマイナス幅が膨らんでいます。
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -846,7 +760,6 @@ def md_yearly_maker_share_title():
     mo.md(r"""
     ### 年単位のメーカーシェア
     """)
-    return
 
 
 @app.cell
@@ -855,17 +768,14 @@ def yearly_maker_share_chart():
     share_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[share_chart], justify="start")
 
-    return
-
 
 @app.cell(hide_code=True)
 def md_yearly_maker_share():
     mo.md(r"""
-    2026年累計のメーカー別シェアは任天堂85.5%、ソニー14.0%、マイクロソフト0.5%です。週間ではソニー49.7%、任天堂49.4%と僅差で、先週の任天堂79.6%、ソニー19.2%から一変しました。
+    2026年累計のメーカー別シェアは任天堂85.1%、ソニー14.4%、マイクロソフト0.5%です。週間シェアは任天堂65.6%、ソニー33.8%、マイクロソフト0.5%となり、先週（ソニー49.7%、任天堂49.4%）の僅差から再び任天堂が過半を大きく上回る構図へ戻りましたが、ソニーも3割超を保ったことで年累計シェアを先週から0.4ポイント押し上げています。
 
-    主要4機種の52週平均を残り5週に当てはめると、年末のシェアは任天堂85.6%、ソニー13.9%、マイクロソフト0.5%です。任天堂は前年通年の85.3%をわずかに上回る見通しです。
+    主要4機種の52週平均を残り4週に当てはめた年末見通しは、任天堂85.2%、ソニー14.3%、マイクロソフト0.5%です。先週時点では前年通年（任天堂85.3%、ソニー14.2%、マイクロソフト0.5%）を任天堂が上回る見込みでしたが、足元のPS5の上振れにより前年とほぼ同水準へ収れんする計算になっています。
     """)
-    return
 
 
 @app.cell
@@ -999,8 +909,6 @@ def report_metadata():
          """,
         },
     ]
-
-    return
 
 
 if __name__ == "__main__":
