@@ -1,233 +1,115 @@
-# weekly_reportのアップデート手順
+# weekly_report のアップデート手順
 
-## 次の集計日の特定
+毎週のレポート更新は、リポジトリルートの `Makefile`（ロジック自動化）と `/weekly-report-update` スキル（AI 記事執筆・ドラフト作成）を組み合わせて行います。
+**記事内容の確認・修正**と**最終の Git マージ・デプロイ確認・X 投稿**は人手で行います。
 
-ファミ通の次の週販集計日を特定します｡
-一般に次の集計日は前回の集計日の次の日曜日です｡
-稀に2週合算となり集計がスキップする場合もあります｡その場合は
-前回の集計ページの下部に次回の集計日について注意事項が書かれています｡
+> **Note:** 集計日は DB（`gamehard_weekly`）の最新 `report_date` から自動取得されるため、事前の日付更新やプレースホルダ作成は不要です。
 
-ここでは説明のために次回集計日が「YYYY/MM/DD」と決まったと仮定します｡
+---
 
-## ブランチの作成
+## 全体フロー（4フェーズ）
 
-mainから `report/YYYYMMDD` というブランチを引き出し､このブランチで週報の更新作業をします｡
+1. **データ取り込み＆準備**（コマンド1発）: `make weekly-start URL=...`
+2. **記事生成＆人手レビュー**（AI + 人手）: `make weekly-edit` → `/weekly-report-update <URL>` → レビュー・修正
+3. **成果物の一括生成**（コマンド1発）: `make weekly-publish`
+4. **最終確認・マージ・広報**（人手）: `commit` / `merge` / `push` → デプロイ確認 → X 投稿
 
-## 事前の更新
+---
 
-ファミ通の週販レポートが発表される前に行う作業です｡
+## Phase 1: データ取り込み＆作業準備
 
-### notebook/report/report_config.py更新
-
-the_dateに設定するdatetimeの引数を YYYY, MM, DDに変更します｡
-この日付が weekly_report.pyが「最新」と認識する日付になります｡
-
-```python
-    the_date = datetime(2026, 11, 29)
-```
-
-### public/index.htmlに行追加
-
-YYYY-MM-DDのレポートのためのリンク業を追加します｡
-
-レポートHTMLは  YYYY/weekly_report_YYYYMMDD.html の名前で､
-格納されるので､リンクと書いておきます｡
-ただし､この時点ではアンカーの本文は日付だけで､説明文は書けません
-
-```HTML
-例
-  <li><a href="2026/weekly_report_20261129.html">2026.11.29 </a></li>
-```
-
-### notebook/report/post_memo.txtの準備
-
-このファイルの内容は､そのままコピペしてXへの投稿に使用します｡
-
-YYYY-MM-DDのレポートのため､過去の記載を複製し､
-日付とリンクをYYYY-MM-DD用に更新します｡
-
-本文の記事はまだ内容が書けないので削除だけしておきます｡
-
-### notebook/report/post_memo.txtの準備
-
-このファイルの内容は､そのままコピペしてXへの投稿に使用します｡
-
-YYYY-MM-DDのレポートのため､過去の記載を複製し､
-日付とリンクをYYYY-MM-DD用に更新します｡
-
-本文の記事はまだ内容が書けないので削除だけしておきます｡
-
-## データの更新
-
-### ファミ通の週販ページのURLの把握
-
-毎週木曜日の22時頃にファミ通の新しい週販集計ページが追加されます｡
-Xのポストなどを監視し､最新の週販ページのURLを得ます｡
-
-### データベースへの登録
-
-データベースへの登録は famitsu.py を使用します
+毎週木曜 22時頃に公開されるファミ通の週販記事 URL を取得したら、リポジトリルートで以下を実行します。
 
 ```shell
-cd database/update
-uv run famitsu.py -c ファミ通の週販ページURL
+make weekly-start URL="https://www.famitsu.com/article/202612/XXXXX"
 ```
 
-ファミ通側のミスや､フォーマット変更が稀に発生し､
-famitsu.pyがエラーになることがあります｡
-その場合は一旦作業を止めて､原因調査し､famitsu.py修正の上､
-再実行で登録します｡
+このコマンドで以下が自動実行されます：
 
-### prompts.mdの準備
+1. 未コミット変更がないかチェック（安全停止）
+2. `database/update/famitsu.py -c <URL>` で SQLite DB へ週販データを登録
+   - ファミ通側のフォーマット変更等でエラーが出た場合はここで停止します。原因調査・`famitsu.py` 修正後に再実行してください。
+3. DB の最新集計日 `YYYYMMDD` を取得し、`master` から `report/YYYYMMDD` ブランチを作成（既存なら切り替え）
+4. `notebook/report/release_meta.toml` の `caption` / `x_post` を空テンプレートへリセット
+5. `make -C dashboard/` を実行してダッシュボードのデプロイ資材を更新
 
-このファイルには後ほどLLMによって記事を更新するためのスキル呼び出しのプロンプトを記載しています｡
-以下の情報を更新します｡
+---
 
-- ファミ通の週販レポートのURLを更新
-- 特に記事に含めたい分析や情報を追記
+## Phase 2: 記事生成 ＆ 人手による確認・修正
 
-## weekly_report.pyの更新
-
-### weekly_report.pyの実行
-
-ターミナルで以下を実行して weekly_report.pyをmarimoで実行します｡
+### 1. Marimo エディタの起動
 
 ```shell
-cd notebook/report
-uv run marimo edit --no-token --no-sandbox  weekly_report.py
+make weekly-edit
 ```
 
-ブラウザで http://localhost:2718/ に接続すると､
-weekly_report.pyのmarimo notebook の画面が開きます｡
-全体を実行して､先ほどfamitsu.pyで登録した最新のデータが､
-グラフや表に反映されていることを確認します｡
+ブラウザで `http://localhost:2718/` が開きます。最新データがグラフや表に反映されていることを確認します。
 
-### marimo-pairでの接続
+### 2. AI による記事・メタデータドラフト生成
 
-Agent(Antigravity(Neon) or Codex)のchat UIで marimo-pariスキルを呼び出し､
-LLMと weekly_report.pyを接続します｡
+Agent（Antigravity / Codex）のチャット UI で、以下を1回送信します（接続と記事更新、重複表現の削減、`release_meta.toml` のドラフト作成まで一括で実行されます）。
 
-```
-/marimo-pair http://localhost:2718/ に接続 weekly_report.pyとセッション確立
+```text
+/weekly-report-update https://www.famitsu.com/article/202612/XXXXX
 ```
 
-### 記事更新依頼
+特定のトピックを記事に含めたい場合は、続けて1〜2行添えます。
 
-セッションが確立したら､ `prompt.md` に記載されてる､
-**/weekly-report-update** スキル呼び出しのプロンプトを
-Chat UIにコピペします｡
+### 3. 【人手】記事とメタデータの確認・修正
 
-これで記事の更新が開始されるので､完了まで待ちます｡(10分~20分)
+1. ブラウザ上の `weekly_report.py` で生成された全記事をレビューし、必要に応じてブラウザ上または AI への追加指示で修正・保存します。
+2. `notebook/report/release_meta.toml` を開き、AI がドラフトした `caption`（10〜15文字前後）と `x_post`（X 投稿本文）を確認・編集します。
 
-## 記事の確認と更新 (必要があれば)
+---
 
-LLMが更新した記事の内容レビューを実施します｡
-追加､更新の必要がある場合は､そのままLLMに marimo-pair経由の更新を依頼してもいいですし､
-ブラウザ上で weekly_report.pyを人手で修正しても構いません｡
+## Phase 3: 成果物の一括生成
 
-## レポート更新の後作業
-
-### SNSのカード用画像の格納
-
-weekly_report.pyの セル:weekly_sales_trend_2 が生成したグラフ画像を
-PNG型式で保存し､ `public/YYYY/weekly_report_YYYYMMDD.png` の
-名前で保存します｡
-
-### SNSカード用の説明の更新 (report_config.py)
-
-### notebook/report/report_config.py更新
-
-今週のレポートを要約した1行のキャプションを考えます｡
-文字数は10文字から15文字前後です｡
-
-1行キャプションを report_config.pyの return値のdescriptionに記載します｡
-
-```python
-例
-    return {
-        "date": the_date,
-        "year": the_date.year,
-        "large": True,
-        "description": f"ここにキャプションを書く:{date_str}ハード週販レポート",
-    }
-```
-
-### キャプションを index.htmlにも挿入
-
-public/index.htmlに挿入しておいた､最新レポートへのリンクの
-アンカー本文にキャプションを挿入します｡
-
-```HTML
-例
-  <li><a href="2026/weekly_report_20261129.html">ここにキャプションを書く 2026.11.29 </a></li>
-```
-
-### X投稿原稿作成
-
-投稿用に今週のレポートの要約を作成します｡
-要約の長さは､リンクや､冒頭のタイトル文も含めて
-Xの投稿可能な文字列に収まる必要があります｡
-
-post_memo.txt の､今週用の投稿記事のプレースホルダに､
-投稿用の要約を挿入します｡
-
-これは後ほど､そのままXにコピペして投稿されます｡
-
-## デプロイ作業
-
-### 静的レポートの生成
-
-修正された weekly_report.pyを保存後､以下のコマンドを実行します｡
+記事と `notebook/report/release_meta.toml` が確定したら、以下を実行します。
 
 ```shell
-cd notebook/report
-uv run pub_marimo.py
+make weekly-publish
 ```
 
-このコマンドにより､ weekly_report.pyがHTMLにexportされ､
-public/YYYY/weekly_report_YYYYMMDD.html に格納されます｡
+このコマンド（`notebook/report/pub_marimo.py`）で以下が冪等に一括実行されます：
 
-### dashboard用の更新
+1. **SNS カード用 PNG 生成**: `public/YYYY/weekly_report_YYYYMMDD.png`
+2. **静的 HTML 生成**: `public/YYYY/weekly_report_YYYYMMDD.html`（タイトル・OGP/Twitter Card・CSS 埋め込み済み）
+3. **`public/index.html` 更新**: 対象日のリンク行を追加（またはキャプション変更時に上書き、年跨ぎ時は新年セクションを自動作成）
+4. **`notebook/report/post_memo.txt` 更新＆文字数チェック**: X 投稿原稿を先頭へ反映し、X の加重文字数（上限 280）を表示（超過時は `WARNING` を出力）
 
-データベースが更新されているため､以下のコマンドでダッシュボードの
-デプロイ資材を更新します｡
+> キャプションや X 投稿文を直した場合は、何度でも `make weekly-publish` を再実行できます（HTML や PNG の再生成を省きたい場合は `uv run notebook/report/pub_marimo.py --skip-html --skip-png` で高速更新できます）。
 
-```shell
-make -C dashboard/
-```
+---
 
-### 修正のcommit/push
+## Phase 4: 最終確認・マージ・広報（人手）
 
-変更されたファイル､追加ファイル(HTML, PNG)を全て commitします｡
-commit後に originへpushします｡
+### 1. 差分確認と commit / push
 
-### 修正のmerge
+`git status` / `git diff` および生成された HTML・PNG を確認し、`report/YYYYMMDD` ブランチへ全て commit & push します。
 
-以下の手順で2回マージを行います｡
+### 2. マージとデプロイ
 
-- report/YYYYMMDD -> master へマージ and push
-- master -> pub へマージ and push
+以下の順で2回マージ＆push します。
 
-pubが更新されると､自動的にgithubからnetlifyに更新ファイルが転送されます｡
-実質的にデプロイ完了です｡
+- `report/YYYYMMDD` → `master` へマージ & push
+- `master` → `pub` へマージ & push
 
-## デプロイ確認と広報
+`pub` が更新されると GitHub から Netlify へ自動デプロイされます。
 
-### デプロイ確認
+### 3. デプロイ確認と X 投稿
 
-‐ https://gamehardrecord.netlify.app/ を開き最新の集計レポートへのリンクが追加されていることを確認します｡
-- https://gamehardrecord.netlify.app/YYYY/weekly_report_YYYYMMDD.html にアクセスし､ページが存在していることと､ページの内容が最新のweekly_report.pyと一致していることを確認します｡
+- https://gamehardrecord.netlify.app/ を開き、最新レポートへのリンクとキャプションが追加されていることを確認します。
+- https://gamehardrecord.netlify.app/YYYY/weekly_report_YYYYMMDD.html を開き、内容が一致していることを確認します。
+- `notebook/report/post_memo.txt` 先頭の投稿文を X へコピペして投稿し、プロフィールに固定表示します。
 
-### Xに投稿
+---
 
-post_memo.txt に準備しておいた投稿記事をコピペでXに投稿します｡
-もし､文字数が超過している場合は適宜編集して文字数制限内に収まるよう､
-その場で修正します｡
+## 補足・チートシート
 
-Xに投稿後､そのポスト記事をプロフィールに固定表示にします｡
-
-
-以上で､更新作業完了です｡
-
-
-
+- **過去の集計日を再生成したい場合**:
+  - 一時的に環境変数で指定: `REPORT_DATE=2026-11-22 make weekly-publish`
+  - または `notebook/report/release_meta.toml` の `date = "2026-11-22"` を設定
+- **単体テストの実行**:
+  - `make test`
+- **ダッシュボードのみ再ビルド**:
+  - `make dashboard`
