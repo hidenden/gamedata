@@ -64,7 +64,7 @@ def report_setup(hard_sales_all_df: pl.DataFrame, is_publish):
     # レポート日付
     from report_config import get_config
 
-    config = get_config()
+    config = get_config(hard_sales_all_df)
     report_date: datetime = config["date"]
 
     def show_title(d: datetime):
@@ -174,17 +174,9 @@ def md_weekly_sales_trend_2():
 
 @app.cell
 def weekly_sales_trend_2(report_date: datetime):
-    _begin = date(2026, 2, 15)
-    _end = report_date
-    _chart = g.chart_line_sales(
-        hw=["NSW", "PS5", "XSX", "NS2"],
-        begin=_begin,
-        end=_end,
-        annotation_level=3,
-        ymax=75000,
-        padding_end=1,
-        value_label=True,
-    )
+    from report_charts import build_weekly_sales_trend_2_chart
+
+    _chart = build_weekly_sales_trend_2_chart(report_date)
     weekly_big_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[weekly_big_chart], justify="start")
 
