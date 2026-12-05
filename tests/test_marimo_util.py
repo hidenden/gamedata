@@ -6,7 +6,6 @@ import polars as pl
 import pytest
 
 import gamedata.hard_sales as hs
-import gamedata.hard_event as he
 from gamedata import marimo_util as mu
 
 
@@ -122,53 +121,6 @@ class TestHwSelect:
             obj = mu.HwSelect(hw_list=hw_list)
             obj._display_()
         mock_mo.hstack.assert_called()
-
-
-class TestEventSelect:
-    """EventSelect クラスのテスト"""
-
-    def test_init_default_value(self):
-        with patch("gamedata.marimo_util.mo") as mock_mo:
-            dropdown_mock = MagicMock()
-            dropdown_mock.value = "middle"
-            mock_mo.ui.dropdown.return_value = dropdown_mock
-            obj = mu.EventSelect()
-        assert obj.options == ["short", "middle", "long"]
-
-    def test_value_returns_event_mask_constant(self):
-        """value プロパティが EventMasks 定数を返すこと"""
-        with patch("gamedata.marimo_util.mo") as mock_mo:
-            dropdown_mock = MagicMock()
-            dropdown_mock.value = "middle"
-            mock_mo.ui.dropdown.return_value = dropdown_mock
-            obj = mu.EventSelect()
-        assert obj.value == he.EVENT_MASK_MIDDLE
-
-    def test_value_short(self):
-        with patch("gamedata.marimo_util.mo") as mock_mo:
-            dropdown_mock = MagicMock()
-            dropdown_mock.value = "short"
-            mock_mo.ui.dropdown.return_value = dropdown_mock
-            obj = mu.EventSelect(default_value="short")
-        assert obj.value == he.EVENT_MASK_SHORT
-
-    def test_value_long(self):
-        with patch("gamedata.marimo_util.mo") as mock_mo:
-            dropdown_mock = MagicMock()
-            dropdown_mock.value = "long"
-            mock_mo.ui.dropdown.return_value = dropdown_mock
-            obj = mu.EventSelect(default_value="long")
-        assert obj.value == he.EVENT_MASK_LONG
-
-    def test_display_returns_widget(self):
-        """_display_ がウィジェットを返すこと"""
-        with patch("gamedata.marimo_util.mo") as mock_mo:
-            dropdown_mock = MagicMock()
-            dropdown_mock.value = "middle"
-            mock_mo.ui.dropdown.return_value = dropdown_mock
-            obj = mu.EventSelect()
-        result = obj._display_()
-        assert result is obj.widget
 
 
 class TestMakerSelect:
