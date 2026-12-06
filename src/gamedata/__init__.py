@@ -40,6 +40,7 @@ from .chart_rule import (
 )
 from .hard_annotation import (
     load_hard_annotation,
+    search_annotation,
     summarize_annotation,
     join_annotation,
 )

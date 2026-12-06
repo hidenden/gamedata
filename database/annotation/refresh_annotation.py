@@ -27,7 +27,8 @@ def initialize_table(_conn: sqlite3.Connection, _debug: bool = False):
         hw TEXT NOT NULL,
         note TEXT NOT NULL,
         level INTEGER NOT NULL CHECK(level >= 1 AND level <= 50),
-        "desc" TEXT)
+        "desc" TEXT,
+        "keywords" TEXT)
     """)
     _conn.commit()
 
@@ -65,6 +66,17 @@ def load_annotation_csv(
             .otherwise(pl.col("desc").cast(pl.String).str.strip_chars())
             .alias("desc")
         )
+    # keywordsは検索用の任意のキーワード。旧CSVとの互換性のため、列が
+    # 存在しない場合もNULLとして扱う。
+    if "keywords" not in _df.columns:
+        _df = _df.with_columns(pl.lit(None, dtype=pl.String).alias("keywords"))
+    else:
+        _df = _df.with_columns(
+            pl.when(pl.col("keywords").cast(pl.String).str.strip_chars() == "")
+            .then(pl.lit(None, dtype=pl.String))
+            .otherwise(pl.col("keywords").cast(pl.String).str.strip_chars())
+            .alias("keywords")
+        )
 
     # 日付カラムをdatetime型に変換し､カラム:annotation_dateを作成する
     _df = _df.with_columns(
@@ -90,7 +102,7 @@ def load_annotation_csv(
     for row in _df.iter_rows(named=True):
         id += 1
         _conn.execute(
-            'INSERT INTO gamehard_annotation (id, date, report_date, hw, note, level, "desc") VALUES (?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO gamehard_annotation (id, date, report_date, hw, note, level, "desc", "keywords") VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             (
                 id,
                 row["date"],
@@ -99,6 +111,7 @@ def load_annotation_csv(
                 row["note"],
                 row["level"],
                 row["desc"],
+                row["keywords"],
             ),
         )
     _conn.commit()

@@ -55,9 +55,9 @@ def test_desc_is_stored_loaded_and_joined(tmp_path, monkeypatch, sample_info_df,
     monkeypatch.delenv("GAMEHARD_DB", raising=False)
     csv_path = tmp_path / "annotation.csv"
     csv_path.write_text(
-        "date,hw,note,level,desc\n"
-        "2020-11-12,PS5,発売,5,発売日に関する記事用の補足\n"
-        "2021-01-01,PS5,年始,3,   \n",
+        "date,hw,note,level,desc,keywords\n"
+        "2020-11-12,PS5,発売,5,発売日に関する記事用の補足,PS5|PlayStation 5|プレステ5\n"
+        "2021-01-01,PS5,年始,3,   ,   \n",
         encoding="utf-8",
     )
     db_path = tmp_path / "annotation.db"
@@ -66,24 +66,29 @@ def test_desc_is_stored_loaded_and_joined(tmp_path, monkeypatch, sample_info_df,
 
     with sqlite3.connect(db_path) as conn:
         rows = conn.execute(
-            'SELECT note, "desc" FROM gamehard_annotation ORDER BY id'
+            'SELECT note, "desc", keywords FROM gamehard_annotation ORDER BY id'
         ).fetchall()
         conn.execute(
             "CREATE TABLE gamehard_info (id TEXT PRIMARY KEY, launch_date TEXT, "
             "maker_name TEXT, full_name TEXT)"
         )
         conn.executemany("INSERT INTO gamehard_info VALUES (?, ?, ?, ?)", sample_info_df.rows())
-    assert rows == [("発売", "発売日に関する記事用の補足"), ("年始", None)]
+    assert rows == [
+        ("発売", "発売日に関する記事用の補足", "PS5|PlayStation 5|プレステ5"),
+        ("年始", None, None),
+    ]
 
     monkeypatch.setattr(data_source, "_get_source", lambda: data_source.SQLiteSource(db_path))
     monkeypatch.setattr(ha, "_annotation_dataframe", None)
     annotation_df = ha.load_hard_annotation(no_cache=True)
     assert annotation_df["desc"].to_list() == ["発売日に関する記事用の補足", "年始"]
+    assert annotation_df["keywords"].to_list() == ["PS5|PlayStation 5|プレステ5", None]
 
     monkeypatch.setattr(ha, "load_hard_annotation", lambda: annotation_df)
     sales_df = sample_sales_df.filter(pl.col("report_date").eq(annotation_df["report_date"][0]))
     joined = ha.join_annotation(sales_df, level=5)
     assert "desc" in joined.columns
+    assert "keywords" in joined.columns
     assert joined.filter(pl.col("hw") == "PS5")["desc"].to_list() == [
         "発売日に関する記事用の補足"
     ]
@@ -105,6 +110,49 @@ def test_refresh_accepts_legacy_csv_without_desc(tmp_path, monkeypatch):
     refresh.refresh_annotation(str(db_path), str(csv_path))
 
     with sqlite3.connect(db_path) as conn:
-        assert conn.execute('SELECT "desc" FROM gamehard_annotation').fetchone() == (
-            None,
-        )
+        assert conn.execute(
+            'SELECT "desc", keywords FROM gamehard_annotation'
+        ).fetchone() == (None, None)
+
+
+def test_refresh_accepts_legacy_csv_without_keywords(tmp_path, monkeypatch):
+    monkeypatch.delenv("GAMEHARD_DB", raising=False)
+    csv_path = tmp_path / "legacy_without_keywords.csv"
+    csv_path.write_text(
+        "date,hw,note,level,desc\n"
+        "2020-11-12,PS5,発売,5,発売日に関する補足\n",
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "annotation.db"
+    refresh = _refresh_module()
+    refresh.refresh_annotation(str(db_path), str(csv_path))
+
+    with sqlite3.connect(db_path) as conn:
+        assert conn.execute(
+            'SELECT "desc", keywords FROM gamehard_annotation'
+        ).fetchone() == ("発売日に関する補足", None)
+
+
+def test_refresh_normalizes_blank_and_whitespace_keywords_to_null(tmp_path, monkeypatch):
+    monkeypatch.delenv("GAMEHARD_DB", raising=False)
+    csv_path = tmp_path / "keywords_whitespace.csv"
+    csv_path.write_text(
+        "date,hw,note,level,desc,keywords\n"
+        "2020-11-12,PS5,発売,5,,\n"
+        "2020-11-19,PS5,更新,3,,   \n"
+        "2020-11-26,PS5,補足,2,,  GTA|グラセフ  \n",
+        encoding="utf-8",
+    )
+    db_path = tmp_path / "annotation.db"
+    refresh = _refresh_module()
+    refresh.refresh_annotation(str(db_path), str(csv_path))
+
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT note, keywords FROM gamehard_annotation ORDER BY id"
+        ).fetchall()
+    assert rows == [
+        ("発売", None),
+        ("更新", None),
+        ("補足", "GTA|グラセフ"),
+    ]
