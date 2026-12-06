@@ -588,6 +588,7 @@ def cumulative_sales_trend_chart(report_date: datetime):
         multi_line=True,
         mode="week",
         padding_end=6,
+        yscale="linear"
     )
     cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[cumulative_chart], justify="start")
