@@ -69,6 +69,7 @@ from .hard_sales import (
 )
 from .forecast import (
     forecast_52w,
+    forecast_crossover_52w,
     forecast_year_end_all,
     forecast_year_end_quarter_share,
     forecast_year_end_yoy_seasonal,
