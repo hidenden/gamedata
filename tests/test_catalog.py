@@ -56,6 +56,7 @@ def test_annotation_contract(sample_info_df):
             "hw": ["PS5"],
             "note": ["発売"],
             "desc": ["記事用の補足"],
+            "keywords": ["PS5|プレイステーション5"],
             "level": [0],
             "report_date": [date(2020, 11, 15)],
         }
@@ -65,6 +66,9 @@ def test_annotation_contract(sample_info_df):
         catalog.inspect_frame(actual, dataset="hard_annotation")["validation"]["status"]
         == "schema_match"
     )
+    assert catalog.describe("column:hard_annotation.keywords")["dtype"] == "String"
+    fn = catalog.describe("function:search_annotation")
+    assert fn["output_dataset"] == "dataset:hard_annotation"
 
 
 @pytest.mark.parametrize(

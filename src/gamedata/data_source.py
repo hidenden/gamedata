@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     import sqlite3
 
 DEFAULT_DB_PATH = "/Users/hide/Documents/sqlite3/gamehard.db"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 TABLE_SCHEMAS = {
     "gamehard_info": {
         "id": pl.String,
@@ -40,6 +40,7 @@ TABLE_SCHEMAS = {
         "note": pl.String,
         "level": pl.Int64,
         "desc": pl.String,
+        "keywords": pl.String,
     },
 }
 

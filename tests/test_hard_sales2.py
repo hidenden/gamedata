@@ -1,3 +1,4 @@
+import json
 import runpy
 import sqlite3
 from contextlib import closing
@@ -97,31 +98,31 @@ def test_reads_base_tables_only_and_refreshes_cache(sales_db):
 
 
 @pytest.mark.parametrize(
-    ("stored_level", "note", "desc", "expected_desc"),
+    ("stored_level", "note", "desc", "keywords", "expected_desc"),
     [
-        (5, "新年", None, "新年"),
-        (40, "新年", "", "新年"),
-        (5, "新年", "　", "新年"),
-        (5, None, None, None),
+        (5, "新年", None, "正月|新年", "新年"),
+        (40, "新年", "", None, "新年"),
+        (5, "新年", "　", None, "新年"),
+        (5, None, None, None, None),
     ],
 )
 def test_all_loaders_match_exported_parquet(
-    sales_db, tmp_path, monkeypatch, stored_level, note, desc, expected_desc
+    sales_db, tmp_path, monkeypatch, stored_level, note, desc, keywords, expected_desc
 ):
     monkeypatch.setattr(hard_annotation, "_annotation_dataframe", None)
     with closing(sqlite3.connect(sales_db)) as conn:
         conn.executescript("""
             CREATE TABLE gamehard_annotation (
                 id INTEGER PRIMARY KEY, date TEXT, report_date TEXT,
-                hw TEXT, note TEXT, level INTEGER, "desc" TEXT
+                hw TEXT, note TEXT, level INTEGER, "desc" TEXT, keywords TEXT
             );
             INSERT INTO gamehard_weekly (id, report_date, period_date, hw, units, adjust_units)
             VALUES ('2024-01-07_A', '2024-01-07', 14, 'A', 31, -3);
         """)
         conn.execute(
             "INSERT INTO gamehard_annotation VALUES "
-            "(1, '2024-01-07', '2024-01-07', 'A', ?, ?, ?)",
-            (note, stored_level, desc),
+            "(1, '2024-01-07', '2024-01-07', 'A', ?, ?, ?, ?)",
+            (note, stored_level, desc, keywords),
         )
         conn.commit()
 
@@ -135,8 +136,11 @@ def test_all_loaders_match_exported_parquet(
     expected = load_all()
     assert expected[2]["level"].to_list() == [stored_level]
     assert expected[2]["desc"].to_list() == [expected_desc]
+    assert expected[2]["keywords"].to_list() == [keywords]
     exporter = DATABASE.parent / "dashboard/tools/export_parquet.py"
     runpy.run_path(str(exporter))["export_snapshot"](sales_db, tmp_path)
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["schema_version"] == data_source.SCHEMA_VERSION == 2
     weekly = pl.read_parquet(tmp_path / "gamehard_weekly.parquet")
     with closing(sqlite3.connect(sales_db)) as conn:
         assert weekly.select("flag", "update_at").rows() == conn.execute(

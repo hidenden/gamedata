@@ -35,6 +35,19 @@ FUNCTIONS = {
         [],
         ["no_cache=Trueで選択中のデータソースから再読込"],
     ),
+    "search_annotation": (
+        "hard_annotation",
+        "イベント名やキーワードでハードウェア注釈を部分一致検索",
+        None,
+        "hard_annotation",
+        [],
+        [
+            "note・desc・keywordsの3列をUnicode NFKC正規化＋小文字化してリテラル部分一致（OR）で検索",
+            "queryはstrまたはlist[str]を受け入れ、list[str]はいずれかに一致するOR検索（空白のみの語は無視）",
+            "hw（単一strまたはlist[str]）とlevel（1 <= level <= 指定値）で任意絞り込みが可能",
+            "結果はannotation_date・level・id昇順で返す。該当なし・有効クエリなしはスキーマを保持した空DataFrame",
+        ],
+    ),
     "date_filter": (
         "hard_sales_filter",
         "集計日で期間抽出",

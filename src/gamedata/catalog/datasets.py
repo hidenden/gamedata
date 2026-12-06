@@ -151,6 +151,11 @@ _annotation_columns = {
         "注釈の補足・背景情報。空欄は読み込み時にnoteで補う。記事作成では対象ハード・期間との関連を確認し、販売変化の因果として断定しない",
         null_meaning="補足情報と注釈本文が未登録",
     ),
+    "keywords": column(
+        "String",
+        "検索用キーワード（|区切り）。グラフ表示には使用しない",
+        null_meaning="検索用キーワードが未登録",
+    ),
     "level": column(
         "Int64",
         "表示密度に基づく優先度（1〜5）。表示の上限以下の注釈が対象",
@@ -193,6 +198,7 @@ DATASETS["hard_annotation"] = dataset(
     source="SQLite / 同梱 Parquet の gamehard_annotation → load_hard_annotation()",
     related=[
         "function:load_hard_annotation",
+        "function:search_annotation",
         "dataset:hard_sales",
         "guide:annotation_levels",
     ],
