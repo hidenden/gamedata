@@ -1,7 +1,7 @@
 import marimo
 
 __generated_with = "0.26.0"
-app = marimo.App(width="medium", app_title="日本のゲーム機の販売動向")
+app = marimo.App(width="full", app_title="日本のゲーム機の販売動向")
 
 
 @app.cell
@@ -171,40 +171,6 @@ def summary_panel(
 
 
 @app.cell(hide_code=True)
-def weekly_bestsellers(annotations, machine, machine_history, mo, pl, view):
-    mo.stop(view.value != "機種サマリー")
-    _best = machine_history.select("report_date", "units").sort(
-        ["units", "report_date"], descending=[True, False],
-    ).head(5).with_row_index("順位", offset=1)
-
-    # 同日にイベントが複数ある場合は、ひとつの欄にまとめる。
-    _events = (
-        annotations.filter((pl.col("hw") == machine.value) & pl.col("note").is_not_null())
-        .sort(["annotation_date", "level", "id"])
-        .group_by("annotation_date", maintain_order=True)
-        .agg(pl.col("note").str.join("、"))
-    )
-    best_weeks = (
-        _best.sort("report_date").join_asof(
-            _events, left_on="report_date", right_on="annotation_date",
-            strategy="backward", tolerance="13d",
-        )
-        .sort("順位")
-        .select(
-            "順位", 販売台数="units", 集計末日="report_date",
-            直近のイベント=pl.concat_str(
-                pl.col("annotation_date").dt.strftime("%Y/%m/%d"), "note", separator="　",
-            ).fill_null("—"),
-        )
-    )
-    mo.vstack([
-        mo.md("### 週間販売台数ベスト5"),
-        mo.md("イベント欄には、集計週とその前週に記録された同機種のイベントのうち、最も新しい日付のものを表示します。"),
-        mo.ui.table(best_weeks, selection=None, pagination=False, show_column_summaries=False),
-    ])
-
-
-@app.cell(hide_code=True)
 def monthly_overview(alt, g, mo, pl, scope, view):
     from datetime import date as _date
 
@@ -352,6 +318,51 @@ def weekly_detail(
 def weekly_machine_controls(mo, weekly_machine_toggles):
     mo.stop(weekly_machine_toggles is None)
     weekly_machine_toggles.hstack(wrap=True, justify="start", gap=1)
+
+
+@app.cell(hide_code=True)
+def weekly_detail_table(
+    annotations,
+    detail_begin,
+    detail_end,
+    machine,
+    machine_history,
+    mo,
+    pl,
+    view,
+):
+    mo.stop(view.value != "機種サマリー")
+    _range = machine_history.filter(
+        pl.col("report_date").is_between(detail_begin, detail_end)
+    ).sort("report_date")
+    _events = (
+        annotations.filter(
+            (pl.col("hw") == machine.value)
+            & pl.col("desc").is_not_null()
+            & (pl.col("desc") != "")
+        )
+        .sort(["level", "annotation_date", "id"], descending=[False, True, False])
+        .group_by("report_date")
+        .agg(event=pl.col("desc").str.join(" ／ "))
+    )
+    _weekly_table = (
+        _range.join(_events, on="report_date", how="left", maintain_order="left")
+        .select(
+            集計日="report_date",
+            販売台数="units",
+            直近のイベント=pl.col("event").fill_null("—"),
+            累計台数="sum_units",
+            発売からの週数="index_week",
+        )
+    )
+    mo.ui.table(
+        _weekly_table,
+        selection=None,
+        pagination=False,
+        show_column_summaries=False,
+        show_data_types=False,
+        format_mapping={"販売台数": "{:,}", "累計台数": "{:,}"},
+    )
 
 
 @app.cell(hide_code=True)
@@ -846,7 +857,7 @@ def maker_share_charts(
     _labels = [
         f"{maker}　{share:.1%}" for maker, share in _data.select("maker_name", "share").iter_rows()
     ]
-    _pie = (
+    _maker_pie = (
         alt.Chart(_data.with_columns(pl.Series("legend_label", _labels)))
         .mark_arc(outerRadius=132)
         .encode(
@@ -855,6 +866,7 @@ def maker_share_charts(
             color=alt.Color(
                 "legend_label:N", title="メーカー", sort=_labels,
                 scale=alt.Scale(domain=_labels, range=g.get_maker_colors(_data["maker_name"].to_list())),
+                legend=alt.Legend(labelLimit=220),
             ),
             tooltip=[
                 alt.Tooltip("maker_name:N", title="メーカー"),
@@ -864,26 +876,80 @@ def maker_share_charts(
         )
         .properties(width=280, height=280)
     )
-    _breakdown = (
+    _maker_table = _data.select(
+        メーカー="maker_name",
+        販売台数="yearly_units",
+        シェア="share",
+    )
+    _hw_data = (
         sales.filter(pl.col("year") == _year)
         .group_by("maker_name", "hw", "full_name")
         .agg(hardware_units=pl.col("units").sum())
-        .join(_data.select("maker_name", "yearly_units", "slice_order"), on="maker_name")
-        .sort(["slice_order", "hardware_units", "hw"], descending=[False, True, False])
-        .select(
-            メーカー="maker_name", メーカー合計台数="yearly_units",
-            機種名="full_name", 機種別販売台数="hardware_units",
+        .filter(pl.col("hardware_units") > 0)
+        .join(_data.select("maker_name", "slice_order"), on="maker_name")
+        .with_columns(share=pl.col("hardware_units") / pl.col("hardware_units").sum())
+        .sort(["slice_order", "share", "hw"], descending=[False, True, False])
+        .with_row_index("hw_order")
+    )
+    _hw_labels = [
+        f"{name}　{share:.1%}" for name, share in _hw_data.select("full_name", "share").iter_rows()
+    ]
+    _hw_pie = (
+        alt.Chart(_hw_data.with_columns(pl.Series("legend_label", _hw_labels)))
+        .mark_arc(outerRadius=132)
+        .encode(
+            theta=alt.Theta("share:Q", stack="zero"),
+            order=alt.Order("hw_order:Q", sort="ascending"),
+            color=alt.Color(
+                "legend_label:N", title="機種", sort=_hw_labels,
+                scale=alt.Scale(domain=_hw_labels, range=g.get_hard_colors(_hw_data["hw"].to_list())),
+                legend=alt.Legend(labelLimit=220),
+            ),
+            tooltip=[
+                alt.Tooltip("full_name:N", title="機種名"),
+                alt.Tooltip("maker_name:N", title="メーカー"),
+                alt.Tooltip("share:Q", title="シェア", format=".1%"),
+                alt.Tooltip("hardware_units:Q", title="販売台数", format=","),
+            ],
         )
+        .properties(width=280, height=280)
+    )
+    _hw_table = _hw_data.select(
+        メーカー="maker_name",
+        機種名="full_name",
+        販売台数="hardware_units",
+        シェア="share",
     )
     _latest = sales["report_date"].max()
     _caption = mo.md(f"{_latest:%Y/%m/%d} 集計分まで") if _year == _latest.year else None
     mo.vstack([
         _heading,
         *([_caption] if _caption is not None else []),
-        mo.ui.altair_chart(_pie, chart_selection=False, legend_selection=False),
-        mo.md("#### メーカー別販売台数と機種別内訳"),
-        mo.ui.table(_breakdown, selection=None, pagination=False, show_column_summaries=False,
-                    show_data_types=False),
+        mo.hstack(
+            [
+                mo.ui.altair_chart(_maker_pie, chart_selection=False, legend_selection=False),
+                mo.ui.table(
+                    _maker_table,
+                    selection=None, pagination=False, show_column_summaries=False,
+                    show_data_types=False,
+                    format_mapping={"販売台数": "{:,}", "シェア": "{:.1%}"},
+                ),
+            ],
+            widths=[1, 1], align="start", gap=2,
+        ),
+        mo.md(f"#### {_year}年の機種別シェア"),
+        mo.hstack(
+            [
+                mo.ui.altair_chart(_hw_pie, chart_selection=False, legend_selection=False),
+                mo.ui.table(
+                    _hw_table,
+                    selection=None, pagination=False, show_column_summaries=False,
+                    show_data_types=False,
+                    format_mapping={"販売台数": "{:,}", "シェア": "{:.1%}"},
+                ),
+            ],
+            widths=[1, 1], align="start", gap=2,
+        ),
     ])
 
 
