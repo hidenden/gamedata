@@ -31,6 +31,7 @@ def _chart_line_sales(
     text_angle: int = 0,
     size: Tuple[int, int] | None = None,
     alt_text: alt.Text | None = None,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """売上のチャートを作成する関数
 
@@ -42,8 +43,20 @@ def _chart_line_sales(
     Returns:
         alt.Chart | alt.LayerChart | alt.FacetChart: 売上のチャート
     """
-    # Y上限の設定
-    if ymax is not None:
+    if yscale not in ("linear", "log"):
+        raise ValueError("yscaleは'linear'または'log'を指定してください。")
+
+    # Y軸スケールの設定
+    if yscale == "log":
+        scale_kwargs: dict[str, object] = {"type": "log", "zero": False, "nice": True}
+        if ymin > 0 and ymax is not None:
+            scale_kwargs["domain"] = [ymin, ymax]
+        elif ymin > 0:
+            scale_kwargs["domainMin"] = ymin
+        elif ymax is not None:
+            scale_kwargs["domainMax"] = ymax
+        alt_y = alt_y.scale(**scale_kwargs)
+    elif ymax is not None:
         alt_y = alt_y.scale(domain=[ymin, ymax], zero=True, nice=True)
 
     # チャートの作成
@@ -102,7 +115,7 @@ def _chart_line_sales(
             .transform_filter(nearest)
         )
         chart = alt.layer(chart, selectors, points, rules, text)
-        if ymax is not None:
+        if ymax is not None or yscale != "linear":
             chart = chart.encode(y=alt_y)  # Y軸のスケールを再適用
         ### Multi-line対応ここまで
 
@@ -123,6 +136,7 @@ def chart_line_sales(
     value_label: bool = False,
     padding_begin: int = 0,
     padding_end: int = 0,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """売上のチャートを作成する関数
 
@@ -217,6 +231,7 @@ def chart_line_sales(
         alt_y=alt_y,
         ymax=ymax,
         ymin=ymin,
+        yscale=yscale,
         color=alt_color,
         title=title,
         with_point=with_point,
@@ -235,6 +250,7 @@ def chart_line_weekly_by_hw_date(
     multi_line: bool = False,
     size: Tuple[int, int] | None = None,
     value_label: bool = False,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """
     各ハードウェアの異なる期間の販売台数推移を、各期間の開始点を揃えてプロットする
@@ -276,6 +292,7 @@ def chart_line_weekly_by_hw_date(
         alt_y=alt_y,
         ymax=ymax,
         ymin=ymin,
+        yscale=yscale,
         title="週販推移比較",
         color=alt_color,
         tooltip=tooltip,
@@ -296,6 +313,7 @@ def chart_line_cumulative(
     multi_line: bool = False,
     size: Tuple[int, int] | None = None,
     padding_end: int = 0,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """累計販売台数のチャートを作成する関数
     Args:
@@ -338,6 +356,7 @@ def chart_line_cumulative(
         alt_y=alt_y,
         ymax=ymax,
         ymin=ymin,
+        yscale=yscale,
         color=alt_color,
         title=title,
         with_point=False,
@@ -358,6 +377,7 @@ def chart_line_cumulative_delta(
     with_point: bool = False,
     multi_line: bool = False,
     size: Tuple[int, int] | None = None,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """相対累計販売台数のチャートを作成する関数
     Args:
@@ -410,6 +430,8 @@ def chart_line_cumulative_delta(
         alt_x=alt_x,
         alt_y=alt_y,
         ymax=ymax,
+        ymin=ymin,
+        yscale=yscale,
         color=alt_color,
         title="相対累計販売台数",
         with_point=with_point,
@@ -424,6 +446,7 @@ def chart_line_cumsum_diffs(
     multi_line: bool = False,
     annotation_level: int | None = None,
     size: Tuple[int, int] | None = None,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """複数ハードウェア間の累計販売台数差分を示す折れ線チャートを作成する関数
 
@@ -466,6 +489,7 @@ def chart_line_cumsum_diffs(
         alt_x=alt_x,
         alt_y=alt_y,
         ymax=ymax,
+        yscale=yscale,
         color=alt_color,
         title="累計販売台数差",
         with_point=False,
@@ -480,6 +504,7 @@ def chart_line_pase_diffs(
     ymax: int | None = None,
     multi_line: bool = False,
     size: Tuple[int, int] | None = None,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """複数ハードウェア間の販売ペース差を示す折れ線チャートを作成する関数
 
@@ -517,6 +542,7 @@ def chart_line_pase_diffs(
         alt_x=alt_x,
         alt_y=alt_y,
         ymax=ymax,
+        yscale=yscale,
         color=alt_color,
         title="販売ペース差",
         with_point=False,
@@ -535,6 +561,7 @@ def chart_line_ycumulative(
     annotation_level: int | None = None,
     multi_line: bool = False,
     size: Tuple[int, int] | None = None,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """複数のハードウェアの同じ年の年次累積のチャートを作成する関数
     Args:
@@ -573,6 +600,7 @@ def chart_line_ycumulative(
         alt_x=alt_x,
         alt_y=alt_y,
         ymax=ymax,
+        yscale=yscale,
         color=alt_color,
         title=title,
         with_point=True,
@@ -589,6 +617,7 @@ def chart_line_ycumulative_by_hw_year(
     annotation_level: int | None = None,
     multi_line: bool = False,
     size: Tuple[int, int] | None = None,
+    yscale: str = "linear",
 ) -> alt.Chart | alt.LayerChart | alt.FacetChart:
     """複数のハードウェアの異なる年の年次累積のチャートを作成する関数
     Args:
@@ -631,6 +660,7 @@ def chart_line_ycumulative_by_hw_year(
         alt_x=alt_x,
         alt_y=alt_y,
         ymax=ymax,
+        yscale=yscale,
         color=alt_color,
         title=title,
         with_point=True,

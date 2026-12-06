@@ -88,6 +88,16 @@ def _(hard_sales_all_df: pl.DataFrame):
 
 
 @app.cell
+def year_end_forecast(hard_sales_all_df: pl.DataFrame, report_date: datetime):
+    year_end_forecast_df = g.forecast_52w(
+        hard_sales_all_df,
+        as_of=report_date,
+        hw=["PS5", "NSW", "NS2"],
+    )
+    return (year_end_forecast_df,)
+
+
+@app.cell
 def show_title_cell(report_date: datetime, show_title):
     show_title(report_date)
 
@@ -214,12 +224,19 @@ def md_ps5_yearly_cumulative_title():
 
 
 @app.cell
-def ps5_yearly_cumulative_chart(ps5_latest):
+def ps5_yearly_cumulative_chart(
+    ps5_latest,
+    report_date: datetime,
+    year_end_forecast_df,
+):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("PS5", 2024), ("PS5", 2025), ("PS5", 2026)],
         annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
+    _y2 = year_end_forecast_df.filter(pl.col("hw") == "PS5").row(0, named=True)[
+        "forecast_period_units"
+    ]
 
     _chart = g.chart_line_guide(
         _chart,
@@ -227,8 +244,8 @@ def ps5_yearly_cumulative_chart(ps5_latest):
         y=_df.filter(pl.col("report_date") == ps5_latest["report_date"]).row(
             0, named=True
         )["yearly_sum_units"],
-        x2=365,
-        y2=651000,
+        x2=date(report_date.year, 12, 31).timetuple().tm_yday,
+        y2=_y2,
         stroke=[3, 2],
         size=2,
         color="#ff000080",
@@ -277,20 +294,28 @@ def md_switch_yearly_cumulative_title():
 
 
 @app.cell
-def switch_yearly_cumulative_chart(switch_latest):
+def switch_yearly_cumulative_chart(
+    report_date: datetime,
+    switch_latest,
+    year_end_forecast_df,
+):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("NSW", 2024), ("NSW", 2025), ("NSW", 2026)],
         annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
+    _y2 = year_end_forecast_df.filter(pl.col("hw") == "NSW").row(0, named=True)[
+        "forecast_period_units"
+    ]
+
     _chart = g.chart_line_guide(
         _chart,
         x=switch_latest["report_date"].timetuple().tm_yday,
         y=_df.filter(pl.col("report_date") == switch_latest["report_date"]).row(
             0, named=True
         )["yearly_sum_units"],
-        x2=365,
-        y2=682000,
+        x2=date(report_date.year, 12, 31).timetuple().tm_yday,
+        y2=_y2,
         stroke=[3, 2],
         size=2,
         color="#ff000080",
@@ -328,12 +353,19 @@ def switch2_yearly_cumulative_title():
 
 
 @app.cell
-def switch2_yearly_cumulative_chart(switch2_latest):
+def switch2_yearly_cumulative_chart(
+    report_date: datetime,
+    switch2_latest,
+    year_end_forecast_df,
+):
     _chart = g.chart_line_ycumulative_by_hw_year(
         hw_years=[("NS2", 2025), ("NS2", 2026)],
         annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
+    _y2 = year_end_forecast_df.filter(pl.col("hw") == "NS2").row(0, named=True)[
+        "forecast_period_units"
+    ]
 
     _chart = g.chart_line_guide(
         _chart,
@@ -341,8 +373,8 @@ def switch2_yearly_cumulative_chart(switch2_latest):
         y=_df.filter(pl.col("report_date") == switch2_latest["report_date"]).row(
             0, named=True
         )["yearly_sum_units"],
-        x2=365,
-        y2=3200000,
+        x2=date(report_date.year, 12, 31).timetuple().tm_yday,
+        y2=_y2,
         stroke=[3, 2],
         size=2,
         color="#ffa00080",
@@ -556,6 +588,7 @@ def cumulative_sales_trend_chart(report_date: datetime):
         multi_line=True,
         mode="week",
         padding_end=6,
+        yscale="linear"
     )
     cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[cumulative_chart], justify="start")
@@ -570,39 +603,53 @@ def _():
 
 @app.cell
 def switch2_ps5_cumulative_chart(
+    hard_sales_all_df: pl.DataFrame,
     ps5_latest,
     report_date: datetime,
     switch2_latest,
 ):
+    _crossover = g.forecast_crossover_52w(
+        hard_sales_all_df,
+        chaser_hw="NS2",
+        target_hw="PS5",
+        as_of=report_date,
+    ).row(0, named=True)
+    _padding_end = (
+        max(_crossover["weeks_to_crossover"] + 4, 12)
+        if _crossover["weeks_to_crossover"] is not None
+        else 12
+    )
+
     _chart = g.chart_line_cumulative(
         hw=["NS2", "PS5"],
         begin=datetime(2025, 5, 20),
-        end=datetime(2026, 12, 31),
+        end=report_date,
         annotation_level=2,
         multi_line=True,
         mode="week",
-        padding_end=36,
+        padding_end=_padding_end,
     )
-    _chart = g.chart_line_guide(
-        base_chart=_chart,
-        x=report_date.date(),
-        y=switch2_latest["sum_units"],
-        x2=date(2027, 4, 25),
-        y2=8210000,
-        stroke=[5, 4],
-        size=2,
-        color="#af000080",
-    )
-    _chart = g.chart_line_guide(
-        base_chart=_chart,
-        x=report_date.date(),
-        y=ps5_latest["sum_units"],
-        x2=date(2027, 4, 25),
-        y2=8170000,
-        stroke=[5, 4],
-        size=2,
-        color="#0040a080",
-    )
+    if _crossover["crossover_date"] is not None:
+        _chart = g.chart_line_guide(
+            base_chart=_chart,
+            x=report_date.date(),
+            y=switch2_latest["sum_units"],
+            x2=_crossover["crossover_date"],
+            y2=_crossover["chaser_forecast_units"],
+            stroke=[5, 4],
+            size=2,
+            color="#af000080",
+        )
+        _chart = g.chart_line_guide(
+            base_chart=_chart,
+            x=report_date.date(),
+            y=ps5_latest["sum_units"],
+            x2=_crossover["crossover_date"],
+            y2=_crossover["target_forecast_units"],
+            stroke=[5, 4],
+            size=2,
+            color="#0040a080",
+        )
 
     _chart_ns2_cumulative = mo.ui.altair_chart(_chart)
     _chart_ns2_cumulative
@@ -626,7 +673,20 @@ def md_ns2_sales_weeks_title(switch2_latest):
 
 
 @app.cell
-def ns2_cumulative_delta_chart(ns2_info):
+def ns2_cumulative_delta_chart(
+    hard_sales_all_df: pl.DataFrame,
+    ns2_info,
+    report_date: datetime,
+):
+    _forecast_weeks = 20
+    _target_week = ns2_info["sales_weeks"] + _forecast_weeks
+    _ns2_forecast = g.forecast_52w(
+        hard_sales_all_df,
+        as_of=report_date,
+        weeks=_forecast_weeks,
+        hw=["NS2"],
+    ).row(0, named=True)
+
     _chart = g.chart_line_cumulative_delta(
         hw=[
             "NS2",
@@ -635,7 +695,7 @@ def ns2_cumulative_delta_chart(ns2_info):
             "DS",
             "GBA",
         ],
-        end=ns2_info["sales_weeks"] + 20,
+        end=_target_week,
         annotation_level=2,
         mode="week",
         with_point=False,
@@ -645,8 +705,8 @@ def ns2_cumulative_delta_chart(ns2_info):
         base_chart=_chart,
         x=ns2_info["sales_weeks"],
         y=ns2_info["total_units"],
-        x2=95,
-        y2=7920000,
+        x2=_target_week,
+        y2=_ns2_forecast["forecast_cumulative_units"],
         stroke=[2, 3],
         size=2,
         color="#800000",

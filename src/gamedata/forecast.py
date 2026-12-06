@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, timedelta
+import math
 
 import polars as pl
 
@@ -36,6 +37,21 @@ _PERIOD_FORECAST_COLUMNS = [
     "forecast_period_units",
     "forecast_cumulative_units",
 ]
+_CROSSOVER_SCHEMA: dict[str, pl.DataType] = {
+    "model": pl.String,
+    "as_of": pl.Date,
+    "chaser_hw": pl.String,
+    "target_hw": pl.String,
+    "chaser_units": pl.Int64,
+    "target_units": pl.Int64,
+    "chaser_ma52w": pl.Float64,
+    "target_ma52w": pl.Float64,
+    "weekly_gap_closure": pl.Float64,
+    "weeks_to_crossover": pl.Int64,
+    "crossover_date": pl.Date,
+    "chaser_forecast_units": pl.Int64,
+    "target_forecast_units": pl.Int64,
+}
 
 
 def _validate_sales_frame(sales_df: pl.DataFrame, required: set[str]) -> None:
@@ -53,9 +69,19 @@ def _positive_int(value: int, name: str) -> None:
         raise ValueError(f"{name}は1以上の整数を指定してください")
 
 
+def _normalize_date(value: date | datetime | None, name: str) -> date | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    raise TypeError(f"{name}はdatetime.dateまたはdatetime.datetime、Noneを指定してください")
+
+
 def _forecast_context(
     sales_df: pl.DataFrame,
-    as_of: date | None = None,
+    as_of: date | datetime | None = None,
     hw: Sequence[str] | None = None,
     *,
     required: set[str] | None = None,
@@ -63,11 +89,12 @@ def _forecast_context(
     """予測の基準日と対象年の実績を準備する内部ヘルパー。"""
     _validate_sales_frame(sales_df, _CONTEXT_COLUMNS | (required or set()))
     max_date = sales_df.select(pl.col("report_date").max()).item()
+    if isinstance(max_date, datetime):
+        max_date = max_date.date()
     if not isinstance(max_date, date):
         raise ValueError("report_dateは日付型である必要があります")
-    if as_of is not None and not isinstance(as_of, date):
-        raise TypeError("as_ofはdatetime.dateまたはNoneを指定してください")
-    resolved_as_of = max_date if as_of is None else min(as_of, max_date)
+    normalized_as_of = _normalize_date(as_of, "as_of")
+    resolved_as_of = max_date if normalized_as_of is None else min(normalized_as_of, max_date)
     year = resolved_as_of.year
     current = sales_df.filter(
         (pl.col("report_date") <= resolved_as_of) & (pl.col("year") == year)
@@ -84,9 +111,10 @@ def _forecast_context(
 
 def forecast_52w(
     sales_df: pl.DataFrame,
-    as_of: date | None = None,
-    period_start_date: date | None = None,
-    target_date: date | None = None,
+    as_of: date | datetime | None = None,
+    period_start_date: date | datetime | None = None,
+    target_date: date | datetime | None = None,
+    weeks: int | None = None,
     hw: Sequence[str] | None = None,
 ) -> pl.DataFrame:
     """保存済みの52週移動平均から任意期間・将来累計を予測する。
@@ -94,8 +122,9 @@ def forecast_52w(
     入力がすべて7日集計済みであることを前提に、基準日時点の ``ma52w``
     （過去52週の週平均販売台数）が ``target_date`` まで続くと仮定する。
     ``period_start_date`` を省略すると基準日の属する年の1月1日、
-    ``target_date`` を省略すると同年12月31日を使う。対象日は年をまたいで
-    指定できる。
+    ``target_date`` と ``weeks`` の両方を省略すると同年12月31日を使う。
+    ``weeks`` を指定すると基準日から指定週数後を ``target_date`` とする。
+    対象日は年をまたいで指定できる。
 
     Returns:
         指定期間の実績・予測累計に加え、対象日時点のハード別累計予測
@@ -104,18 +133,25 @@ def forecast_52w(
         予測を加えて計算する。
 
     Raises:
-        ValueError: ``period_start_date <= as_of <= target_date`` を満たさない
-            場合、または必須列・販売実績が不足する場合。
+        ValueError: ``target_date`` と ``weeks`` を同時指定した場合、
+            ``period_start_date <= as_of <= target_date`` を満たさない場合、
+            または必須列・販売実績が不足する場合。
     """
+    if target_date is not None and weeks is not None:
+        raise ValueError("target_dateとweeksは同時に指定できません")
+    if weeks is not None:
+        _positive_int(weeks, "weeks")
+
     resolved_as_of, year, _, actual = _forecast_context(
         sales_df, as_of, hw, required={"ma52w", "sum_units"}
     )
-    start = date(year, 1, 1) if period_start_date is None else period_start_date
-    target = date(year, 12, 31) if target_date is None else target_date
-    if not isinstance(start, date):
-        raise TypeError("period_start_dateはdatetime.dateまたはNoneを指定してください")
-    if not isinstance(target, date):
-        raise TypeError("target_dateはdatetime.dateまたはNoneを指定してください")
+    normalized_start = _normalize_date(period_start_date, "period_start_date")
+    normalized_target = _normalize_date(target_date, "target_date")
+    start = date(year, 1, 1) if normalized_start is None else normalized_start
+    if weeks is not None:
+        target = resolved_as_of + timedelta(weeks=weeks)
+    else:
+        target = date(year, 12, 31) if normalized_target is None else normalized_target
     if start > resolved_as_of:
         raise ValueError("period_start_dateはas_of以前の日付を指定してください")
     if target < resolved_as_of:
@@ -171,9 +207,96 @@ def forecast_52w(
     )
 
 
+def forecast_crossover_52w(
+    sales_df: pl.DataFrame,
+    chaser_hw: str,
+    target_hw: str,
+    as_of: date | datetime | None = None,
+) -> pl.DataFrame:
+    """52週移動平均の差から2機種間の累計逆転（追いつき）時期と予測累計を算出する。
+
+    基準日時点の ``sum_units`` と ``ma52w`` を用い、``chaser_hw`` が
+    ``target_hw`` の累計販売台数に追いつくまでの週数（切り上げ整数週）、
+    交差予測日、および交差時点での両機種の予測累計販売台数を1行のDataFrameで返す。
+    すでに逆転済み（差が0以下）または追う側の52週平均が上回っていない場合は、
+    交差関連列を ``null`` にして返す。
+    """
+    if chaser_hw == target_hw:
+        raise ValueError("chaser_hwとtarget_hwには異なるハードを指定してください")
+    _validate_sales_frame(sales_df, {"report_date", "hw", "sum_units", "ma52w"})
+    max_date = sales_df.select(pl.col("report_date").max()).item()
+    if isinstance(max_date, datetime):
+        max_date = max_date.date()
+    if not isinstance(max_date, date):
+        raise ValueError("report_dateは日付型である必要があります")
+    normalized_as_of = _normalize_date(as_of, "as_of")
+    resolved_as_of = max_date if normalized_as_of is None else min(normalized_as_of, max_date)
+
+    snapshot = (
+        sales_df.filter(
+            (pl.col("report_date") <= resolved_as_of)
+            & pl.col("hw").is_in([chaser_hw, target_hw])
+        )
+        .sort("report_date")
+        .group_by("hw")
+        .agg(
+            pl.col("sum_units").last().alias("sum_units"),
+            pl.col("ma52w").last().alias("ma52w"),
+        )
+    )
+    by_hw = {row["hw"]: row for row in snapshot.iter_rows(named=True)}
+    missing_hw = [name for name in (chaser_hw, target_hw) if name not in by_hw]
+    if missing_hw:
+        raise ValueError(f"指定されたハードの販売実績がありません: {', '.join(missing_hw)}")
+
+    chaser = by_hw[chaser_hw]
+    target = by_hw[target_hw]
+    if chaser["ma52w"] is None or target["ma52w"] is None:
+        raise ValueError("ma52wがnullのため交差予測を計算できません")
+
+    chaser_units = int(chaser["sum_units"])
+    target_units = int(target["sum_units"])
+    chaser_ma52w = float(chaser["ma52w"])
+    target_ma52w = float(target["ma52w"])
+    gap = target_units - chaser_units
+    weekly_gap_closure = chaser_ma52w - target_ma52w
+
+    if gap > 0 and weekly_gap_closure > 0:
+        weeks_to_crossover: int | None = math.ceil(gap / weekly_gap_closure)
+        crossover_date: date | None = resolved_as_of + timedelta(weeks=weeks_to_crossover)
+        chaser_forecast_units: int | None = round(chaser_units + chaser_ma52w * weeks_to_crossover)
+        target_forecast_units: int | None = round(target_units + target_ma52w * weeks_to_crossover)
+    else:
+        weeks_to_crossover = None
+        crossover_date = None
+        chaser_forecast_units = None
+        target_forecast_units = None
+
+    return pl.DataFrame(
+        [
+            {
+                "model": "trailing_52w",
+                "as_of": resolved_as_of,
+                "chaser_hw": chaser_hw,
+                "target_hw": target_hw,
+                "chaser_units": chaser_units,
+                "target_units": target_units,
+                "chaser_ma52w": chaser_ma52w,
+                "target_ma52w": target_ma52w,
+                "weekly_gap_closure": weekly_gap_closure,
+                "weeks_to_crossover": weeks_to_crossover,
+                "crossover_date": crossover_date,
+                "chaser_forecast_units": chaser_forecast_units,
+                "target_forecast_units": target_forecast_units,
+            }
+        ],
+        schema=_CROSSOVER_SCHEMA,
+    )
+
+
 def forecast_year_end_quarter_share(
     sales_df: pl.DataFrame,
-    as_of: date | None = None,
+    as_of: date | datetime | None = None,
     history_years: int = 5,
     hw: Sequence[str] | None = None,
 ) -> pl.DataFrame:
@@ -254,7 +377,7 @@ def forecast_year_end_quarter_share(
 
 def forecast_year_end_yoy_seasonal(
     sales_df: pl.DataFrame,
-    as_of: date | None = None,
+    as_of: date | datetime | None = None,
     scale_bounds: tuple[float, float] = (0.25, 4.0),
     hw: Sequence[str] | None = None,
 ) -> pl.DataFrame:
@@ -315,7 +438,7 @@ def forecast_year_end_yoy_seasonal(
 
 def forecast_year_end_all(
     sales_df: pl.DataFrame,
-    as_of: date | None = None,
+    as_of: date | datetime | None = None,
     hw: Sequence[str] | None = None,
 ) -> pl.DataFrame:
     """3モデルと中央値アンサンブルで年末販売台数・累計台数を予測する。

@@ -210,6 +210,24 @@ def test_52w_forecast_output_contract():
     assert catalog.inspect_frame(actual, dataset="forecast_52w")["validation"]["status"] == "schema_match"
 
 
+def test_crossover_52w_output_contract():
+    sales = pl.DataFrame(
+        {
+            "report_date": [date(2026, 11, 29), date(2026, 11, 29)],
+            "hw": ["NS2", "PS5"],
+            "sum_units": [6_700_000, 7_900_000],
+            "ma52w": [70_000.0, 13_000.0],
+        }
+    )
+    actual = g.forecast_crossover_52w(sales, chaser_hw="NS2", target_hw="PS5")
+    info = catalog.describe("function:forecast_crossover_52w")
+    assert info["output_dataset"] == "dataset:forecast_crossover_52w"
+    assert (
+        catalog.inspect_frame(actual, dataset="forecast_crossover_52w")["validation"]["status"]
+        == "schema_match"
+    )
+
+
 def test_correction_and_fiscal_semantics(sample_sales_df):
     from gamedata.hard_sales import _with_sales_columns
 
