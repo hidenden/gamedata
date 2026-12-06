@@ -1,8 +1,8 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "sha256": {
     "gamehard_info": "1665138f267d0548700e5d0431551ba09f3b32628aadffdd436f82bda9dcd33c",
     "gamehard_weekly": "2f73110b4eaa5d7b9e7d41c396115c0c33e44996da3ca144f5ada4975964afef",
-    "gamehard_annotation": "54aaa2608d419a7d9ae31c836a541f657dfa18d13f76c5fa701b8a78026fec07"
+    "gamehard_annotation": "7e44fc8d921f12bf5511c89997336a42bad1f1e1e41710e18d88eb671de05e54"
   }
 }
