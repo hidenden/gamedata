@@ -273,6 +273,32 @@ DATASETS["forecast_52w"] = dataset(
     ],
 )
 
+DATASETS["forecast_crossover_52w"] = dataset(
+    "forecast_crossover_52w",
+    "52週移動平均の差による2機種間の累計逆転時期・累計台数予測",
+    {
+        "model": column("String", "予測モデル名。trailing_52w"),
+        "as_of": column("Date", "実績を観測済みとして扱う予測基準日"),
+        "chaser_hw": column("String", "追う側のハード識別子"),
+        "target_hw": column("String", "追われる側のハード識別子"),
+        "chaser_units": column("Int64", "基準日時点の追う側累計販売台数", unit="台"),
+        "target_units": column("Int64", "基準日時点の追われる側累計販売台数", unit="台"),
+        "chaser_ma52w": column("Float64", "基準日時点の追う側52週平均販売台数", unit="台/週"),
+        "target_ma52w": column("Float64", "基準日時点の追われる側52週平均販売台数", unit="台/週"),
+        "weekly_gap_closure": column("Float64", "52週平均の差（chaser_ma52w - target_ma52w）", unit="台/週"),
+        "weeks_to_crossover": column("Int64", "累計逆転までに必要な切り上げ週数（逆転不可・既逆転時はnull）", unit="週"),
+        "crossover_date": column("Date", "累計逆転の予測集計日（逆転不可・既逆転時はnull）"),
+        "chaser_forecast_units": column("Int64", "交差予測日時点の追う側予測累計販売台数（逆転不可・既逆転時はnull）", unit="台"),
+        "target_forecast_units": column("Int64", "交差予測日時点の追われる側予測累計販売台数（逆転不可・既逆転時はnull）", unit="台"),
+    },
+    ["model", "as_of", "chaser_hw", "target_hw"],
+    grain="予測基準日 × 追う側ハード × 追われる側ハード × 予測モデル",
+    semantics=[
+        "入力は7日集計済みで、基準日時点の最新sum_unitsとma52wを使う",
+        "すでに逆転済みまたは追う側のma52wが上回っていない場合は交差関連列をnullにする",
+    ],
+)
+
 DATASETS["year_end_forecast"] = dataset(
     "year_end_forecast",
     "暦年末のハード別販売台数予測（複数モデル）",

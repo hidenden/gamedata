@@ -106,9 +106,21 @@ FUNCTIONS = {
         "forecast_52w",
         ["report_date", "year", "hw", "maker_name", "units", "ma52w", "sum_units"],
         [
-            "period_start_dateを省略するとas_of年の1月1日、target_dateを省略すると同年12月31日",
+            "period_start_dateを省略するとas_of年の1月1日、target_dateとweeksを省略すると同年12月31日",
+            "weeks指定時はas_ofから指定週数後をtarget_dateとする（target_dateとの同時指定は不可）",
             "target_dateは年をまたいで指定できる。period_start_date <= as_of <= target_dateが必要",
             "forecast_cumulative_unitsはハードごとのsum_unitsを起点にするため、発売日を個別指定する必要がない",
+        ],
+    ),
+    "forecast_crossover_52w": (
+        "forecast",
+        "52週移動平均の差から2機種間の累計逆転時期と予測累計を算出",
+        "hard_sales",
+        "forecast_crossover_52w",
+        ["report_date", "hw", "sum_units", "ma52w"],
+        [
+            "基準日時点のsum_unitsとma52wを使い、切り上げ整数週で交差予測日と累計台数を計算",
+            "すでに逆転済みまたは追う側のma52wが上回っていない場合は交差関連列をnullで返す",
         ],
     ),
 }
