@@ -23,6 +23,7 @@ Use the `marimo-pair` skill to connect to an existing live Marimo session for `n
 4. Match the existing Japanese wording, level of detail, and section structure unless the user asks for a different editorial direction. Ground factual claims in the live data. Web research is allowed when background context is useful.
 5. When mentioning an annotation event, use its `desc` value when it is non-empty; otherwise use the event's `note`. Append the event's `annotation_date` immediately after the event name in `(M/D)` format, for example `Nintendo Direct 2026.9.9(9/9)`. Do not invent annotation details or dates.
 6. **Cross-cell deduplication**: After updating all target cells, compare all prose cells against each other. If the same observation or phrasing is repeated across cells, rephrase it from a distinct angle or remove the redundant sentence in later cells.
+7. **Length limit & conciseness**: Verify that each Markdown cell's prose length (including newlines) stays strictly below the `text_length` limit defined for that cell in `md_summaries`. When tightening prose, prioritize removing redundancy: avoid narrating facts that are immediately obvious at a glance from the report's tables or charts, and instead prioritize analytical takeaways and background context (such as the impact of related events) that cannot be read directly from the tables or charts alone.
 
 ### Forecast consistency
 
