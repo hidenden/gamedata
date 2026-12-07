@@ -1,6 +1,7 @@
 # Game Annotation取得用のユーティリティ関数群
 
 from datetime import datetime, date
+import unicodedata
 import polars as pl
 from typing import List, TypedDict, Dict, Any
 from .data_source import read_tables
@@ -29,6 +30,7 @@ def load_hard_annotation(no_cache: bool = False) -> pl.DataFrame:
         - hw (String): ゲームハードの識別子
         - note (String): アノテーションの内容
         - desc (String): 記事作成向けの補足・背景情報。空欄は note で補う。
+        - keywords (String): 検索用キーワード（`|` 区切り、NULL許容）
         - level (Int64): アノテーションのレベル
         - report_date (Date): 対象の集計日
         - launch_date (Date): 発売日
@@ -96,6 +98,7 @@ def _delta_annotation(
             "hw",
             "note",
             "desc",
+            "keywords",
             "level",
             "report_date",
             "launch_date",
@@ -298,3 +301,72 @@ def join_annotation(
             return sales_df
 
     raise ValueError("sales_dfのカラムに結合に必要なカラムが見つかりませんでした。")
+
+
+def _normalize_search_term(term: str) -> str:
+    return unicodedata.normalize("NFKC", term).strip().lower()
+
+
+def search_annotation(
+    query: str | list[str],
+    *,
+    hw: str | list[str] | None = None,
+    level: int | None = None,
+) -> pl.DataFrame:
+    """イベント名やキーワードでハードウェアアノテーションを検索する。
+
+    `load_hard_annotation()` が返すキャッシュ済み DataFrame 上で、`note`・`desc`・
+    `keywords` の3カラムに対して Unicode NFKC 正規化＋小文字化を適用した
+    リテラル部分一致検索（OR）を行う。
+
+    Args:
+        query (str | list[str]): 検索語または検索語のリスト。リスト指定時はいずれかに
+            一致する行を返す（OR検索）。空白のみの語は無視され、有効な語が残らない場合は
+            スキーマを保持した空の DataFrame を返す。
+        hw (str | list[str] | None): 絞り込むゲームハード識別子（単一または複数）。
+            None の場合は機種で絞り込まない。
+        level (int | None): 絞り込む重要度レベルの上限（`1 <= level <= 指定値`）。
+            0 以下を指定した場合は空の DataFrame を返す。None の場合はレベルで絞り込まない。
+
+    Returns:
+        pl.DataFrame: 一致したアノテーションの DataFrame（`load_hard_annotation()` と同じスキーマ）。
+            `annotation_date` 昇順、`level` 昇順、`id` 昇順でソートされる。
+            該当なしの場合はスキーマを保持した空の DataFrame を返す。
+    """
+    df = load_hard_annotation()
+
+    raw_terms = [query] if isinstance(query, str) else list(query)
+    terms = list(
+        dict.fromkeys(
+            normalized
+            for term in raw_terms
+            if (normalized := _normalize_search_term(term))
+        )
+    )
+    if not terms:
+        return df.head(0)
+
+    if hw is not None:
+        hw_values = [hw] if isinstance(hw, str) else list(hw)
+        df = df.filter(pl.col("hw").is_in(hw_values))
+
+    if level is not None:
+        if level <= 0:
+            return df.head(0)
+        df = df.filter(pl.col("level").is_between(1, level))
+
+    if df.is_empty():
+        return df
+
+    search_columns = ("note", "desc", "keywords")
+    normalized_cols = [
+        pl.col(col).str.normalize("NFKC").str.to_lowercase() for col in search_columns
+    ]
+    condition = pl.any_horizontal(
+        [
+            col_expr.str.contains(term, literal=True).fill_null(False)
+            for col_expr in normalized_cols
+            for term in terms
+        ]
+    )
+    return df.filter(condition).sort(["annotation_date", "level", "id"], nulls_last=True)

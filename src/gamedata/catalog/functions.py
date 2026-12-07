@@ -35,6 +35,19 @@ FUNCTIONS = {
         [],
         ["no_cache=Trueで選択中のデータソースから再読込"],
     ),
+    "search_annotation": (
+        "hard_annotation",
+        "イベント名やキーワードでハードウェア注釈を部分一致検索",
+        None,
+        "hard_annotation",
+        [],
+        [
+            "note・desc・keywordsの3列をUnicode NFKC正規化＋小文字化してリテラル部分一致（OR）で検索",
+            "queryはstrまたはlist[str]を受け入れ、list[str]はいずれかに一致するOR検索（空白のみの語は無視）",
+            "hw（単一strまたはlist[str]）とlevel（1 <= level <= 指定値）で任意絞り込みが可能",
+            "結果はannotation_date・level・id昇順で返す。該当なし・有効クエリなしはスキーマを保持した空DataFrame",
+        ],
+    ),
     "date_filter": (
         "hard_sales_filter",
         "集計日で期間抽出",
@@ -106,9 +119,21 @@ FUNCTIONS = {
         "forecast_52w",
         ["report_date", "year", "hw", "maker_name", "units", "ma52w", "sum_units"],
         [
-            "period_start_dateを省略するとas_of年の1月1日、target_dateを省略すると同年12月31日",
+            "period_start_dateを省略するとas_of年の1月1日、target_dateとweeksを省略すると同年12月31日",
+            "weeks指定時はas_ofから指定週数後をtarget_dateとする（target_dateとの同時指定は不可）",
             "target_dateは年をまたいで指定できる。period_start_date <= as_of <= target_dateが必要",
             "forecast_cumulative_unitsはハードごとのsum_unitsを起点にするため、発売日を個別指定する必要がない",
+        ],
+    ),
+    "forecast_crossover_52w": (
+        "forecast",
+        "52週移動平均の差から2機種間の累計逆転時期と予測累計を算出",
+        "hard_sales",
+        "forecast_crossover_52w",
+        ["report_date", "hw", "sum_units", "ma52w"],
+        [
+            "基準日時点のsum_unitsとma52wを使い、切り上げ整数週で交差予測日と累計台数を計算",
+            "すでに逆転済みまたは追う側のma52wが上回っていない場合は交差関連列をnullで返す",
         ],
     ),
 }

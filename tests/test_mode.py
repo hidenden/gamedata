@@ -29,15 +29,13 @@ def test_parse_mode_aliases(value: str, expected: Mode):
 
 
 @pytest.mark.parametrize("value", ["fiscalyear", "fy", "FY"])
-def test_parse_mode_fiscal_year_not_supported(value: str):
-    with pytest.raises(NotImplementedError):
-        parse_mode(value)
+def test_parse_mode_fiscal_year(value: str):
+    assert parse_mode(value) == Mode.FISCAL_YEAR
 
 
 @pytest.mark.parametrize("value", ["fiscalquarter", "fiscalquater", "fq", "FQ"])
-def test_parse_mode_fiscal_quarter_not_supported(value: str):
-    with pytest.raises(NotImplementedError):
-        parse_mode(value)
+def test_parse_mode_fiscal_quarter(value: str):
+    assert parse_mode(value) == Mode.FISCAL_QUARTER
 
 
 def test_parse_mode_invalid_value():

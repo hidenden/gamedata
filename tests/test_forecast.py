@@ -1,6 +1,6 @@
 """gamedata.forecast の年末予測モデルを検証する。"""
 
-from datetime import date
+from datetime import date, datetime
 
 import polars as pl
 import pytest
@@ -127,3 +127,95 @@ def test_input_contract_errors_are_actionable():
         g.forecast_year_end_all(pl.DataFrame({"hw": ["N"]}))
     with pytest.raises(ValueError, match="販売実績"):
         g.forecast_year_end_all(_forecast_sales_df().head(0))
+
+
+def test_52w_model_accepts_datetime_and_weeks():
+    result = g.forecast_52w(
+        _forecast_sales_df(),
+        as_of=datetime(2021, 3, 31, 12, 0),
+        weeks=10,
+        hw=["N"],
+    ).row(0, named=True)
+    assert result["as_of"] == date(2021, 3, 31)
+    assert result["target_date"] == date(2021, 6, 9)
+    assert result["forecast_remaining_units"] == 700
+    assert result["forecast_cumulative_units"] == 2800
+
+
+def test_52w_model_rejects_weeks_with_target_date_or_non_positive():
+    with pytest.raises(ValueError, match="同時に指定"):
+        g.forecast_52w(
+            _forecast_sales_df(),
+            as_of=date(2021, 3, 31),
+            target_date=date(2021, 12, 31),
+            weeks=4,
+        )
+    with pytest.raises(ValueError, match="1以上の整数"):
+        g.forecast_52w(_forecast_sales_df(), as_of=date(2021, 3, 31), weeks=0)
+
+
+def test_crossover_52w_computes_crossover_date_and_cumulative_units():
+    df = pl.DataFrame(
+        {
+            "report_date": [date(2026, 11, 29), date(2026, 11, 29)],
+            "hw": ["NS2", "PS5"],
+            "sum_units": [6_698_857, 7_896_899],
+            "ma52w": [71_738.0, 13_103.0],
+        }
+    )
+    row = g.forecast_crossover_52w(
+        df,
+        chaser_hw="NS2",
+        target_hw="PS5",
+        as_of=datetime(2026, 11, 29),
+    ).row(0, named=True)
+    assert row["as_of"] == date(2026, 11, 29)
+    assert row["weeks_to_crossover"] == 21
+    assert row["crossover_date"] == date(2027, 4, 25)
+    assert row["chaser_forecast_units"] == 6_698_857 + round(71_738.0 * 21)
+    assert row["target_forecast_units"] == 7_896_899 + round(13_103.0 * 21)
+    assert row["chaser_forecast_units"] >= row["target_forecast_units"]
+
+
+@pytest.mark.parametrize(
+    ("chaser_units", "target_units", "chaser_ma52w", "target_ma52w"),
+    [
+        # すでに逆転済み
+        (8_000_000, 7_900_000, 50_000.0, 10_000.0),
+        # ペースが下回っており追いつけない
+        (6_000_000, 7_000_000, 10_000.0, 20_000.0),
+        # 同ペースで差が縮まらない
+        (6_000_000, 7_000_000, 15_000.0, 15_000.0),
+    ],
+)
+def test_crossover_52w_returns_null_when_no_crossover(
+    chaser_units, target_units, chaser_ma52w, target_ma52w
+):
+    df = pl.DataFrame(
+        {
+            "report_date": [date(2026, 11, 29), date(2026, 11, 29)],
+            "hw": ["NS2", "PS5"],
+            "sum_units": [chaser_units, target_units],
+            "ma52w": [chaser_ma52w, target_ma52w],
+        }
+    )
+    row = g.forecast_crossover_52w(df, chaser_hw="NS2", target_hw="PS5").row(0, named=True)
+    assert row["weeks_to_crossover"] is None
+    assert row["crossover_date"] is None
+    assert row["chaser_forecast_units"] is None
+    assert row["target_forecast_units"] is None
+
+
+def test_crossover_52w_validates_inputs():
+    df = pl.DataFrame(
+        {
+            "report_date": [date(2026, 11, 29)],
+            "hw": ["NS2"],
+            "sum_units": [1_000],
+            "ma52w": [100.0],
+        }
+    )
+    with pytest.raises(ValueError, match="異なるハード"):
+        g.forecast_crossover_52w(df, chaser_hw="NS2", target_hw="NS2")
+    with pytest.raises(ValueError, match="PS5"):
+        g.forecast_crossover_52w(df, chaser_hw="NS2", target_hw="PS5")

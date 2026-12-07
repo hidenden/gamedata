@@ -1,22 +1,28 @@
 ---
 name: weekly-report-update
-description: "Update the Japanese prose cells in gamedata's Marimo weekly report from live data and annotation context. Use when revising weekly_report.py articles; not for publishing or general notebook edits."
+description: "Update the Japanese prose cells in gamedata's Marimo weekly report from live data and annotation context, and draft release_meta.toml (caption and X post). Use when revising weekly_report.py articles; not for publishing or git operations."
 ---
 
 # Weekly Report Update
 
-Update the prose in `notebook/report/weekly_report.py` while preserving the report's established editorial voice and notebook behavior.
+Update the prose in `notebook/report/weekly_report.py` while preserving the report's established editorial voice and notebook behavior, then draft the release caption and X post for human review.
 
 ## Live notebook
 
-Use the `marimo-pair` skill to work with an existing live Marimo session. The user may supply its URL; otherwise, ask for the session URL. Do not start a new Marimo server unless the user explicitly requests one. If the connection must run outside the sandbox, use the provided marimo-pair connection script with the required approval.
+Use the `marimo-pair` skill to connect to an existing live Marimo session for `notebook/report/weekly_report.py`.
+
+- Default to `http://localhost:2718` when the user does not specify a session URL.
+- Do not start a new Marimo server unless the user explicitly requests one.
+- If the connection must run outside the sandbox, use the provided `marimo-pair` connection script with the required approval.
 
 ## Editorial workflow
 
-1. Obtain `md_summaries` from the live notebook. Treat each item's `description` as the required scope of its Markdown cell and its `calc_cells` as primary evidence.
-2. Inspect the relevant calculation cells and any other notebook data needed to make the prose accurate. Update the specified Markdown cells, or all cells described by `md_summaries` when the user requests a full update.
-3. Match the existing Japanese wording, level of detail, and section structure unless the user asks for a different editorial direction. Ground factual claims in the live data. Web research is allowed when background context is useful.
-4. When mentioning an annotation event, use its `desc` value when it is non-empty; otherwise use the event's `note`. Append the event's `annotation_date` immediately after the event name in `(M/D)` format, for example `Nintendo Direct 2026.9.9(9/9)`. Do not invent annotation details or dates.
+1. If the user provides a Famitsu weekly sales article URL (for example `https://www.famitsu.com/article/...`), inspect it as background context (software rankings, notable releases, hardware model breakdown) without copying its phrasing verbatim. Also honor any extra analysis topics the user requests for the week.
+2. Obtain `md_summaries` from the live notebook. Treat each item's `description` as the required scope of its Markdown cell and its `calc_cells` as primary evidence.
+3. Inspect the relevant calculation cells and any other notebook data needed to make the prose accurate. Update the specified Markdown cells, or all cells described by `md_summaries` when the user requests a full update (or simply invokes the skill with a Famitsu URL).
+4. Match the existing Japanese wording, level of detail, and section structure unless the user asks for a different editorial direction. Ground factual claims in the live data. Web research is allowed when background context is useful.
+5. When mentioning an annotation event, use its `desc` value when it is non-empty; otherwise use the event's `note`. Append the event's `annotation_date` immediately after the event name in `(M/D)` format, for example `Nintendo Direct 2026.9.9(9/9)`. Do not invent annotation details or dates.
+6. **Cross-cell deduplication**: After updating all target cells, compare all prose cells against each other. If the same observation or phrasing is repeated across cells, rephrase it from a distinct angle or remove the redundant sentence in later cells.
 
 ### Forecast consistency
 
@@ -27,6 +33,18 @@ When prose mentions an annual forecast based on a 52-week average, calculate it 
 - Record the 52-week window's start date, end date, and total in a concise check while drafting.
 - If the previous report's forecast is available and the change is large or counterintuitive, inspect only the week leaving and the week entering the rolling window, then explain the change in prose when useful.
 
+## Release metadata draft (`release_meta.toml`)
+
+After the notebook prose is updated, draft metadata for the user's review:
+
+1. Propose **3 one-line caption candidates** (around 10–15 Japanese characters each) summarizing the week's main headline.
+2. Draft the **X post body** summarizing the week's report, and verify that the full post (header + body + URL) fits within X's 280 weighted-character limit using `notebook/report/pub_marimo.py` (`format_x_post_block` and `calc_x_weighted_length`).
+3. Write the recommended caption and X post draft into `notebook/report/release_meta.toml` (leaving `date = ""` unless the user requested a specific past date) so the user can review and edit them directly before running `make weekly-publish`.
+
 ## Boundaries and handoff
 
-Do not run `pub_marimo.py`, export HTML, or publish files unless the user explicitly asks. After editing, report the updated cells, the principal data points used, and any claims that need the user's editorial review.
+Do not run `pub_marimo.py`, `make weekly-publish`, export HTML/PNG, or run git `commit` / `merge` / `push` unless the user explicitly asks. After editing, report:
+
+- Updated Markdown cells and principal data points used
+- Any claims that need the user's editorial review
+- The 3 caption candidates (noting which one was placed in `notebook/report/release_meta.toml`) and the X post draft with its weighted character count (`N / 280`)

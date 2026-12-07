@@ -56,6 +56,7 @@ def test_annotation_contract(sample_info_df):
             "hw": ["PS5"],
             "note": ["発売"],
             "desc": ["記事用の補足"],
+            "keywords": ["PS5|プレイステーション5"],
             "level": [0],
             "report_date": [date(2020, 11, 15)],
         }
@@ -65,6 +66,9 @@ def test_annotation_contract(sample_info_df):
         catalog.inspect_frame(actual, dataset="hard_annotation")["validation"]["status"]
         == "schema_match"
     )
+    assert catalog.describe("column:hard_annotation.keywords")["dtype"] == "String"
+    fn = catalog.describe("function:search_annotation")
+    assert fn["output_dataset"] == "dataset:hard_annotation"
 
 
 @pytest.mark.parametrize(
@@ -208,6 +212,24 @@ def test_52w_forecast_output_contract():
     info = catalog.describe("function:forecast_52w")
     assert info["output_dataset"] == "dataset:forecast_52w"
     assert catalog.inspect_frame(actual, dataset="forecast_52w")["validation"]["status"] == "schema_match"
+
+
+def test_crossover_52w_output_contract():
+    sales = pl.DataFrame(
+        {
+            "report_date": [date(2026, 11, 29), date(2026, 11, 29)],
+            "hw": ["NS2", "PS5"],
+            "sum_units": [6_700_000, 7_900_000],
+            "ma52w": [70_000.0, 13_000.0],
+        }
+    )
+    actual = g.forecast_crossover_52w(sales, chaser_hw="NS2", target_hw="PS5")
+    info = catalog.describe("function:forecast_crossover_52w")
+    assert info["output_dataset"] == "dataset:forecast_crossover_52w"
+    assert (
+        catalog.inspect_frame(actual, dataset="forecast_crossover_52w")["validation"]["status"]
+        == "schema_match"
+    )
 
 
 def test_correction_and_fiscal_semantics(sample_sales_df):

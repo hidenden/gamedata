@@ -17,7 +17,8 @@ class TestSalesLong:
 
     def test_has_expected_columns(self, sample_sales_df):
         result = lng.sales_long(sample_sales_df)
-        assert set(result.columns) == {"report_date", "hw", "units"}
+        assert set(result.columns) == set(sample_sales_df.columns)
+        assert {"report_date", "hw", "units"}.issubset(set(result.columns))
 
     def test_filter_by_hw(self, sample_sales_df):
         result = lng.sales_long(sample_sales_df, hw=["NSW"])
@@ -130,7 +131,7 @@ class TestYearlySalesLong:
 
     def test_has_expected_columns(self, sample_sales_df):
         result = lng.yearly_sales_long(sample_sales_df)
-        assert set(result.columns) == {"year", "hw", "yearly_units"}
+        assert set(result.columns) == {"year", "hw", "yearly_units", "sum_units"}
 
     def test_filter_by_hw(self, sample_sales_df):
         result = lng.yearly_sales_long(sample_sales_df, hw=["NSW"])
@@ -169,12 +170,13 @@ class TestCumulativeSalesLong:
 
     def test_week_mode_has_expected_columns(self, sample_sales_df):
         result = lng.cumulative_sales_long(sample_sales_df, mode="week")
-        assert set(result.columns) == {"report_date", "hw", "sum_units"}
+        assert set(result.columns) == set(sample_sales_df.columns)
+        assert {"report_date", "hw", "sum_units"}.issubset(set(result.columns))
 
     def test_full_name_mode_uses_full_name_column(self, sample_sales_df):
         result = lng.cumulative_sales_long(sample_sales_df, full_name=True)
         assert "full_name" in result.columns
-        assert "hw" not in result.columns
+        assert "hw" in result.columns
 
     def test_filter_by_hw(self, sample_sales_df):
         result = lng.cumulative_sales_long(sample_sales_df, hw=["NSW"])

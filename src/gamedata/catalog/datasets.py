@@ -151,6 +151,11 @@ _annotation_columns = {
         "注釈の補足・背景情報。空欄は読み込み時にnoteで補う。記事作成では対象ハード・期間との関連を確認し、販売変化の因果として断定しない",
         null_meaning="補足情報と注釈本文が未登録",
     ),
+    "keywords": column(
+        "String",
+        "検索用キーワード（|区切り）。グラフ表示には使用しない",
+        null_meaning="検索用キーワードが未登録",
+    ),
     "level": column(
         "Int64",
         "表示密度に基づく優先度（1〜5）。表示の上限以下の注釈が対象",
@@ -193,6 +198,7 @@ DATASETS["hard_annotation"] = dataset(
     source="SQLite / 同梱 Parquet の gamehard_annotation → load_hard_annotation()",
     related=[
         "function:load_hard_annotation",
+        "function:search_annotation",
         "dataset:hard_sales",
         "guide:annotation_levels",
     ],
@@ -270,6 +276,32 @@ DATASETS["forecast_52w"] = dataset(
         "入力は7日集計済みで、ma52wを週平均販売台数として使う",
         "forecast_cumulative_unitsはsum_unitsに残期間予測を加えるため、開始日・発売日に依存しない",
         "期間実績はreport_dateで絞り込み、週次レコードを日割り配分しない",
+    ],
+)
+
+DATASETS["forecast_crossover_52w"] = dataset(
+    "forecast_crossover_52w",
+    "52週移動平均の差による2機種間の累計逆転時期・累計台数予測",
+    {
+        "model": column("String", "予測モデル名。trailing_52w"),
+        "as_of": column("Date", "実績を観測済みとして扱う予測基準日"),
+        "chaser_hw": column("String", "追う側のハード識別子"),
+        "target_hw": column("String", "追われる側のハード識別子"),
+        "chaser_units": column("Int64", "基準日時点の追う側累計販売台数", unit="台"),
+        "target_units": column("Int64", "基準日時点の追われる側累計販売台数", unit="台"),
+        "chaser_ma52w": column("Float64", "基準日時点の追う側52週平均販売台数", unit="台/週"),
+        "target_ma52w": column("Float64", "基準日時点の追われる側52週平均販売台数", unit="台/週"),
+        "weekly_gap_closure": column("Float64", "52週平均の差（chaser_ma52w - target_ma52w）", unit="台/週"),
+        "weeks_to_crossover": column("Int64", "累計逆転までに必要な切り上げ週数（逆転不可・既逆転時はnull）", unit="週"),
+        "crossover_date": column("Date", "累計逆転の予測集計日（逆転不可・既逆転時はnull）"),
+        "chaser_forecast_units": column("Int64", "交差予測日時点の追う側予測累計販売台数（逆転不可・既逆転時はnull）", unit="台"),
+        "target_forecast_units": column("Int64", "交差予測日時点の追われる側予測累計販売台数（逆転不可・既逆転時はnull）", unit="台"),
+    },
+    ["model", "as_of", "chaser_hw", "target_hw"],
+    grain="予測基準日 × 追う側ハード × 追われる側ハード × 予測モデル",
+    semantics=[
+        "入力は7日集計済みで、基準日時点の最新sum_unitsとma52wを使う",
+        "すでに逆転済みまたは追う側のma52wが上回っていない場合は交差関連列をnullにする",
     ],
 )
 

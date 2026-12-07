@@ -40,6 +40,7 @@ from .chart_rule import (
 )
 from .hard_annotation import (
     load_hard_annotation,
+    search_annotation,
     summarize_annotation,
     join_annotation,
 )
@@ -69,6 +70,7 @@ from .hard_sales import (
 )
 from .forecast import (
     forecast_52w,
+    forecast_crossover_52w,
     forecast_year_end_all,
     forecast_year_end_quarter_share,
     forecast_year_end_yoy_seasonal,

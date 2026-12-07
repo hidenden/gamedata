@@ -1,24 +1,41 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+from __future__ import annotations
+
+import argparse
+from datetime import datetime
+import html
 import os
+from pathlib import Path
+import re
 import subprocess
 import sys
+from typing import Any
 
 from bs4 import BeautifulSoup
-from report_config import get_config
 
-# Global setting
-BASEDIR = os.path.dirname(os.path.abspath(__file__))
-os.chdir(BASEDIR)
-NOTEBOOK = "weekly_report.py"
-HTMLFILE = "marimo_out.html"
-OUTDIR = "../../public"
+REPORT_DIR = Path(__file__).resolve().parent
+if str(REPORT_DIR) not in sys.path:
+    sys.path.insert(0, str(REPORT_DIR))
+
+from report_charts import save_sns_card_png
+from report_config import format_description, get_config
+
+NOTEBOOK = REPORT_DIR / "weekly_report.py"
+HTMLFILE = REPORT_DIR / "marimo_out.html"
+PUBLIC_DIR = REPORT_DIR.parent.parent / "public"
+INDEX_HTML = PUBLIC_DIR / "index.html"
+POST_MEMO = REPORT_DIR / "post_memo.txt"
 SITEURL = "https://gamehardrecord.netlify.app"
-CONFIG = get_config()
+
+X_WEIGHTED_LIMIT = 280
+X_URL_WEIGHT = 23
+URL_PATTERN = re.compile(r"https?://\S+")
+POST_MEMO_SEPARATOR = "==========================================="
 
 
-def marimo_export_html(input_path: str, output_path: str):
+def marimo_export_html(input_path: Path, output_path: Path) -> None:
     cmd = [
         "uv",
         "run",
@@ -27,32 +44,31 @@ def marimo_export_html(input_path: str, output_path: str):
         "html",
         "--no-include-code",
         "--no-sandbox",
-        input_path,
+        str(input_path),
         "-o",
-        output_path,
+        str(output_path),
         "--",
         "--publish",
         "1",
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, cwd=REPORT_DIR, capture_output=True, text=True)
     if result.returncode != 0:
-        raise Exception(f"Marimo export failed: {result.stderr}")
+        raise RuntimeError(f"Marimo export failed: {result.stderr}")
 
 
-def load_soup(input_path: str) -> BeautifulSoup:
-    with open(input_path, "r", encoding="utf-8") as f:
+def load_soup(input_path: Path) -> BeautifulSoup:
+    with input_path.open("r", encoding="utf-8") as f:
         soup = BeautifulSoup(f, "html.parser")
-    # input_pathを削除する
-    os.remove(input_path)
+    input_path.unlink()
     return soup
 
 
-def set_page_title(soup: BeautifulSoup) -> BeautifulSoup:
+def set_page_title(soup: BeautifulSoup, config: dict[str, Any]) -> BeautifulSoup:
     head = soup.find("head")
     if not head:
-        raise Exception("Error: <head> not found")
+        raise RuntimeError("Error: <head> not found")
 
-    report_date = CONFIG["date"]
+    report_date: datetime = config["date"]
     title_text = f"ゲームハード週販レポート ({report_date:%Y.%m.%d})"
 
     if head.title is not None:
@@ -67,18 +83,18 @@ def set_page_title(soup: BeautifulSoup) -> BeautifulSoup:
 
 
 def set_html_lang(soup: BeautifulSoup) -> BeautifulSoup:
-    html = soup.find("html")
-    if not html:
-        raise Exception("Error: <html> not found")
+    html_tag = soup.find("html")
+    if not html_tag:
+        raise RuntimeError("Error: <html> not found")
 
-    html["lang"] = "ja"
+    html_tag["lang"] = "ja"
     return soup
 
 
-def insert_og_tags(soup: BeautifulSoup) -> BeautifulSoup:
+def insert_og_tags(soup: BeautifulSoup, config: dict[str, Any]) -> BeautifulSoup:
     head = soup.find("head")
     if not head:
-        raise Exception("Error: <head> not found")
+        raise RuntimeError("Error: <head> not found")
 
     # 既存の og / twitter タグを削除（重複防止）
     for tag in head.find_all(
@@ -90,11 +106,10 @@ def insert_og_tags(soup: BeautifulSoup) -> BeautifulSoup:
     ):
         tag.decompose()
 
-    report_date = CONFIG["date"]
+    report_date: datetime = config["date"]
     yymmdd = report_date.strftime("%Y%m%d")
-    description = CONFIG["description"]
+    description: str = config["description"]
 
-    # Insert new OG and Twitter Card meta tags
     meta_tags = [
         ("property", "og:title", f"ゲームハード週販レポート({yymmdd})"),
         ("property", "og:description", description),
@@ -107,10 +122,9 @@ def insert_og_tags(soup: BeautifulSoup) -> BeautifulSoup:
             "property",
             "og:url",
             f"{SITEURL}/{report_date.year}/weekly_report_{yymmdd}.html",
-        ),  # 実際の公開URL
+        ),
         ("property", "og:type", "website"),
         ("property", "og:site_name", "国内ゲームハード週販レポート"),
-        # Twitter / X Card
         ("name", "twitter:card", "summary_large_image"),
         ("name", "twitter:title", f"ゲームハード週販レポート({yymmdd})"),
         ("name", "twitter:description", description),
@@ -133,9 +147,9 @@ def insert_og_tags(soup: BeautifulSoup) -> BeautifulSoup:
 
 def insert_css_link(soup: BeautifulSoup) -> BeautifulSoup:
     head = soup.find("head")
-    css_list = ["./custom.css"]
-
-    for url in css_list:
+    if not head:
+        raise RuntimeError("Error: <head> not found")
+    for url in ["./custom.css"]:
         link = soup.new_tag("link")
         link["rel"] = "stylesheet"
         link["href"] = url
@@ -148,51 +162,237 @@ def insert_css_link(soup: BeautifulSoup) -> BeautifulSoup:
 def remove_favicon_link(soup: BeautifulSoup) -> BeautifulSoup:
     head = soup.find("head")
     if not head:
-        raise Exception("Error: <head> not found")
+        raise RuntimeError("Error: <head> not found")
 
     for tag in head.find_all("link"):
         href = tag.get("href", "")
-        # favicon のみ削除（apple-touch-icon は対象外）
         if isinstance(href, str) and "favicon.ico" in href:
             tag.decompose()
 
     return soup
 
 
-def save_soup(soup: BeautifulSoup):
-    # subdir = "marimo"
-    subdir = str(CONFIG["date"].year)
-    report_file_name = f"weekly_report_{CONFIG['date'].strftime('%Y%m%d')}.html"
-    report_path = f"{OUTDIR}/{subdir}/{report_file_name}"
-    with open(report_path, "w", encoding="utf-8") as f:
-        f.write(str(soup))
-    print(f"Report published successfully: {report_path}")
+def save_soup(soup: BeautifulSoup, config: dict[str, Any], public_dir: Path = PUBLIC_DIR) -> Path:
+    report_date: datetime = config["date"]
+    subdir = public_dir / str(report_date.year)
+    subdir.mkdir(parents=True, exist_ok=True)
+    report_path = subdir / f"weekly_report_{report_date:%Y%m%d}.html"
+    report_path.write_text(str(soup), encoding="utf-8")
+    return report_path
 
 
-def main():
-    # Phase 1
-    marimo_export_html(NOTEBOOK, HTMLFILE)
+def update_index_html(
+    report_date: datetime,
+    caption: str,
+    index_path: Path = INDEX_HTML,
+) -> bool:
+    """public/index.html の該当年のリストへレポートリンクを冪等に追加・更新する。
 
-    # Phase 2
-    soup: BeautifulSoup = load_soup(HTMLFILE)
+    Returns:
+        内容が変更された場合は True、差分がなければ False。
+    """
+    year = report_date.year
+    href = f"{year}/weekly_report_{report_date:%Y%m%d}.html"
+    label = f"{report_date:%Y.%m.%d} {caption.strip()}" if caption.strip() else f"{report_date:%Y.%m.%d}"
+    escaped_label = html.escape(label)
+    new_li = f'                <li><a href="{href}">{escaped_label}</a></li>'
 
-    # Phase 3: タイトルの設定
-    title_soup: BeautifulSoup = set_page_title(soup)
+    original = index_path.read_text(encoding="utf-8")
 
-    # Phase 4: HTML lang 属性の設定
-    lang_soup: BeautifulSoup = set_html_lang(title_soup)
+    # 既存エントリがあればその行だけ置換する
+    existing_pattern = re.compile(
+        rf'^[ \t]*<li><a href="{re.escape(href)}">.*?</a></li>[ \t]*$',
+        re.MULTILINE,
+    )
+    if existing_pattern.search(original):
+        updated = existing_pattern.sub(new_li, original, count=1)
+    else:
+        # 該当年の <ul id="year-YYYY" ...> ... </ul> の末尾に挿入する
+        year_ul_pattern = re.compile(
+            rf'(<ul id="year-{year}"[^>]*>.*?)([ \t]*</ul>)',
+            re.DOTALL,
+        )
+        match = year_ul_pattern.search(original)
+        if match:
+            prefix = match.group(1)
+            if not prefix.endswith("\n"):
+                prefix += "\n"
+            replacement = f"{prefix}{new_li}\n{match.group(2)}"
+            updated = original[: match.start()] + replacement + original[match.end() :]
+        else:
+            # 新しい年のセクションを最初の <section class="year-section"> の直前に追加する
+            new_section = (
+                '        <section class="year-section">\n'
+                "            <h2>\n"
+                f'                <button class="year-toggle" type="button" aria-expanded="true" aria-controls="year-{year}">{year}</button>\n'
+                "            </h2>\n"
+                f'            <ul id="year-{year}" class="report-list">\n'
+                f"{new_li}\n"
+                "            </ul>\n"
+                "        </section>\n\n"
+            )
+            section_marker = re.search(r'[ \t]*<section class="year-section">', original)
+            if not section_marker:
+                raise RuntimeError(f"Could not find year-section in {index_path}")
+            updated = original[: section_marker.start()] + new_section + original[section_marker.start() :]
 
-    # Phase 5
-    og_soup: BeautifulSoup = insert_og_tags(lang_soup)
+    if updated == original:
+        return False
 
-    # Phase 6
-    css_soup: BeautifulSoup = insert_css_link(og_soup)
+    index_path.write_text(updated, encoding="utf-8")
+    return True
 
-    # Phase 7: faviconの削除
-    no_favicon_soup: BeautifulSoup = remove_favicon_link(css_soup)
 
-    # Phase 8
-    save_soup(no_favicon_soup)
+def calc_x_weighted_length(text: str) -> int:
+    """X（Twitter）の加重文字数を概算する（ASCII=1, 全角等=2, URL=一律23）。"""
+    weight = 0
+    pos = 0
+    for match in URL_PATTERN.finditer(text):
+        segment = text[pos : match.start()]
+        weight += _segment_weight(segment)
+        weight += X_URL_WEIGHT
+        pos = match.end()
+    weight += _segment_weight(text[pos:])
+    return weight
+
+
+def _segment_weight(segment: str) -> int:
+    total = 0
+    for ch in segment:
+        code = ord(ch)
+        if code <= 0x00FF:
+            total += 1
+        else:
+            total += 2
+    return total
+
+
+def format_x_post_block(
+    report_date: datetime,
+    body: str,
+    site_url: str = SITEURL,
+) -> str:
+    """post_memo.txt 用の1回分の投稿ブロックを組み立てる。"""
+    header = f"ゲームハード週販レポート {report_date:%Y.%m.%d}集計版"
+    report_url = f"{site_url}/{report_date.year}/weekly_report_{report_date:%Y%m%d}.html"
+    cleaned_body = body.strip()
+    if cleaned_body:
+        return f"{header}\n\n{cleaned_body}\n\n{report_url}"
+    return f"{header}\n\n{report_url}"
+
+
+def upsert_post_memo(
+    report_date: datetime,
+    body: str,
+    post_memo_path: Path = POST_MEMO,
+    site_url: str = SITEURL,
+) -> tuple[str, int, bool]:
+    """post_memo.txt 先頭に投稿原稿を冪等に反映し、(投稿テキスト, 加重文字数, 変更有無) を返す。"""
+    block = format_x_post_block(report_date, body, site_url=site_url)
+    weighted_len = calc_x_weighted_length(block)
+    header = f"ゲームハード週販レポート {report_date:%Y.%m.%d}集計版"
+
+    if post_memo_path.exists():
+        original = post_memo_path.read_text(encoding="utf-8")
+    else:
+        original = ""
+
+    sep_line = f"\n\n{POST_MEMO_SEPARATOR}\n"
+    if original.startswith(header):
+        sep_idx = original.find(POST_MEMO_SEPARATOR)
+        if sep_idx != -1:
+            rest = original[sep_idx + len(POST_MEMO_SEPARATOR) :]
+            updated = f"{block}\n\n{POST_MEMO_SEPARATOR}{rest}"
+        else:
+            updated = f"{block}\n"
+    elif original.strip():
+        updated = f"{block}{sep_line}{original}"
+    else:
+        updated = f"{block}\n"
+
+    changed = updated != original
+    if changed:
+        post_memo_path.write_text(updated, encoding="utf-8")
+
+    return block, weighted_len, changed
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Export weekly_report.py to HTML/PNG and update index.html & post_memo.txt."
+    )
+    parser.add_argument(
+        "--caption",
+        help="Override caption from release_meta.toml.",
+    )
+    parser.add_argument(
+        "--skip-html",
+        action="store_true",
+        help="Skip exporting HTML.",
+    )
+    parser.add_argument(
+        "--skip-png",
+        action="store_true",
+        help="Skip generating SNS card PNG.",
+    )
+    parser.add_argument(
+        "--skip-index",
+        action="store_true",
+        help="Skip updating public/index.html.",
+    )
+    parser.add_argument(
+        "--skip-post-memo",
+        action="store_true",
+        help="Skip updating notebook/report/post_memo.txt.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    os.chdir(REPORT_DIR)
+
+    config = get_config()
+    if args.caption is not None:
+        config["caption"] = args.caption.strip()
+        config["description"] = format_description(config["date"], config["caption"])
+
+    report_date: datetime = config["date"]
+    caption: str = config["caption"]
+    print(f"Publishing weekly report for {report_date:%Y-%m-%d} (caption: {caption!r})")
+
+    if not args.skip_png:
+        png_path = PUBLIC_DIR / str(report_date.year) / f"weekly_report_{report_date:%Y%m%d}.png"
+        save_sns_card_png(report_date, png_path)
+        print(f"SNS card PNG generated: {png_path}")
+
+    if not args.skip_html:
+        marimo_export_html(NOTEBOOK, HTMLFILE)
+        soup = load_soup(HTMLFILE)
+        soup = set_page_title(soup, config)
+        soup = set_html_lang(soup)
+        soup = insert_og_tags(soup, config)
+        soup = insert_css_link(soup)
+        soup = remove_favicon_link(soup)
+        html_path = save_soup(soup, config)
+        print(f"Report HTML published:  {html_path}")
+
+    if not args.skip_index:
+        changed = update_index_html(report_date, caption)
+        status = "updated" if changed else "unchanged"
+        print(f"Index HTML ({status}):   {INDEX_HTML}")
+
+    if not args.skip_post_memo:
+        _, weighted_len, changed = upsert_post_memo(report_date, config["x_post"])
+        status = "updated" if changed else "unchanged"
+        print(f"Post memo ({status}):    {POST_MEMO}")
+        print(f"X post weighted length: {weighted_len} / {X_WEIGHTED_LIMIT}")
+        if weighted_len > X_WEIGHTED_LIMIT:
+            over = weighted_len - X_WEIGHTED_LIMIT
+            print(
+                f"WARNING: X post exceeds the {X_WEIGHTED_LIMIT} weighted character limit by {over}!",
+                file=sys.stderr,
+            )
 
 
 if __name__ == "__main__":
@@ -200,7 +400,7 @@ if __name__ == "__main__":
         main()
         sys.exit(0)
     except Exception as e:
-        print(f"Error during main execution: {e}")
+        print(f"Error during main execution: {e}", file=sys.stderr)
         import traceback
 
         traceback.print_exc()
