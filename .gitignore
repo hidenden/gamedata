@@ -154,3 +154,6 @@ __marimo__/
 
 # Dashboard make のローカル入力 DB 記録
 /dashboard/.build/
+
+# 注釈用の自動収集 raw CSV
+/database/annotation/raw/
