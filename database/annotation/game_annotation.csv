@@ -259,7 +259,7 @@ date,hw,note,level,desc,keywords
 2004-01-29,Xbox,アウトモデリスタ,4,アウトモデリスタ U.S.-tuned,auto modellista
 2004-01-29,GBA,ポケモンFRLG,1,ポケットモンスター ファイアレッド・リーフグリーン,Pokemon FireRed LeafGreen
 2004-02-04,PS2,ぷよぷよ,4,ぷよぷよフィーバー,Puyo Pop Fever
-2004-02-11,GBA,007エブリ,5,007 エブリシング オア ナッシング,Everything or Nothing
+2004-02-11,GBA,007EoN,5,007 エブリシング オア ナッシング,Everything or Nothing
 2004-02-11,GC,007EoN,3,007 エブリシング オア ナッシング,Everything or Nothing
 2004-02-14,GBA,ファミコンミニ第1弾,5,ファミコンミニ 第1弾（スーパーマリオブラザーズ等 全10作）,Famicom Mini|Classic NES Series
 2004-02-26,Xbox,鉄騎大戦,2,,Steel Battalion: Line of Contact
@@ -281,10 +281,10 @@ date,hw,note,level,desc,keywords
 2004-05-27,PS2,イリスのアトリエ,3,イリスのアトリエ エターナルマナ,Atelier Iris
 2004-05-27,GBA,メトロイド ゼロミッション,3,メトロイド ゼロミッション,Metroid: Zero Mission
 2004-06-10,Xbox,ラリースポーツ,5,ラリースポーツ チャレンジ 2,RalliSport Challenge 2
-2004-06-10,GBA,マリオvs.ドンキーコング,3,マリオvs.ドンキーコング,Mario vs. Donkey Kong
+2004-06-10,GBA,マリオvs.DK,3,マリオvs.ドンキーコング,Mario vs. Donkey Kong
 2004-06-17,PS2,サイレントヒル4,2,SILENT HILL 4 -THE ROOM-,
 2004-06-26,GBA,ハリポタ-アズカバン,5,ハリー・ポッターとアズカバンの囚人,Harry Potter
-2004-06-26,GC,ハリポタ,4,ハリー・ポッターとアズカバンの囚人,Harry Potter
+2004-06-26,GC,ハリポタ-アズカバン,4,ハリー・ポッターとアズカバンの囚人,Harry Potter
 2004-07-01,GBA,スーパードンキーコング2,4,スーパードンキーコング2,Donkey Kong Country 2
 2004-07-15,GC,パワプロ11,3,実況パワフルプロ野球11,Power Pros 11
 2004-07-22,PS2,グラディウス5,4,グラディウスV,Gradius V
@@ -406,7 +406,7 @@ date,hw,note,level,desc,keywords
 2005-12-15,GC,シャドウザヘッジホッグ,5,シャドウ・ザ・ヘッジホッグ,Shadow the Hedgehog
 2005-12-15,PS2,テイルズ・アビス,4,テイルズ オブ ジ アビス,Tales of the Abyss
 2005-12-10,XB360,発売日,1,Xbox360発売日,エックスボックス360
-2005-12-22,XB360,レッスルキングダム,3,レッスルキングダム,Wrestle Kingdom
+2005-12-22,XB360,レッスル,3,レッスルキングダム,Wrestle Kingdom
 2005-12-29,DS,もっと脳トレ,4,もっと脳を鍛える大人のDSトレーニング,Brain Age 2
 2005-12-29,DS,マリルイRPG2,3,マリオ&ルイージRPG2,Mario & Luigi: Partners in Time
 2006-01-12,PS2,セガラリー2,4,セガラリー2006,Sega Rally 2006
@@ -426,7 +426,7 @@ date,hw,note,level,desc,keywords
 2006-03-09,PSP,ときメモ,2,ときめきメモリアル ～forever with you～,Tokimeki Memorial
 2006-03-16,PS2,FF12,1,ファイナルファンタジーXII,Final Fantasy XII
 2006-03-23,DS,ポケモンレンジャー,4,ポケモンレンジャー,Pokemon Ranger
-2006-03-23,GBA,ユグドラ・ユニオン,5,ユグドラ・ユニオン,Yggdra Union
+2006-03-23,GBA,ユグドラ,5,ユグドラ・ユニオン,Yggdra Union
 2006-03-30,XB360,Over G,4,,オーバーG
 2006-04-06,DS,天誅DARK,5,天誅 DARK SHADOW,Tenchu: Dark Secret
 2006-04-06,GBA,アイシールド21,4,アイシールド21 DEVILBATS DEVILDAYS,Eyeshield 21
@@ -455,7 +455,7 @@ date,hw,note,level,desc,keywords
 2006-07-06,GC,カーズ,4,,Cars
 2006-07-13,PSP,LocoRoco,3,LocoRoco,ロコロコ
 2006-07-13,GBA,bit Generations 1,4,bit Generations シリーズ1（dotstream / BOUNDISH / DIALHEX）,ビットジェネレーションズ
-2006-07-20,PS2,レッスルキン,4,レッスルキングダム,Wrestle Kingdom
+2006-07-20,PS2,レッスル,4,レッスルキングダム,Wrestle Kingdom
 2006-07-24,DS,DSブラウザー,4,ニンテンドーDSブラウザー,Nintendo DS Browser
 2006-07-27,DS,ムシキング,3,甲虫王者ムシキング ～グレイテストチャンピオンへの道2～,Mushiking
 2006-07-27,XB360,首都高バトルX,2,首都高バトルX,Import Tuner Challenge
@@ -588,7 +588,7 @@ date,hw,note,level,desc,keywords
 2008-01-31,DS,蟲師,5,蟲師 ～天降る里～,Mushishi
 2008-01-31,PS2,NFSプロ,4,ニード・フォー・スピード プロストリート,Need for Speed: ProStreet
 2008-01-31,PS3,DMC4,2,デビル メイ クライ 4,Devil May Cry 4
-2008-01-31,Wii,NFSプロス,5,ニード・フォー・スピード プロストリート,Need for Speed: ProStreet
+2008-01-31,Wii,NFSプロ,5,ニード・フォー・スピード プロストリート,Need for Speed: ProStreet
 2008-01-31,XB360,DMC4,3,デビル メイ クライ 4,Devil May Cry 4
 2008-01-31,Wii,スマブラX,1,大乱闘スマッシュブラザーズX,Super Smash Bros. Brawl
 2008-02-07,Wii,お姉チャンバ,5,お姉チャンバラRevolution,Onechanbara
@@ -655,7 +655,7 @@ date,hw,note,level,desc,keywords
 2008-09-25,Wii,ボンバーマン,5,,Bomberman
 2008-09-25,Wii,DISASTER,5,DISASTER DAY OF CRISIS,ディザスター
 2008-10-02,DS,DSi発表,2,,ニンテンドーDSi|Nintendo DSi
-2008-10-02,PS2,三國無双5,2,真・三國無双5 Special,三国無双5|Dynasty Warriors 6
+2008-10-02,PS2,三國無双5SP,2,真・三國無双5 Special,三国無双5|Dynasty Warriors 6
 2008-10-16,DS,カルドセプト,5,カルドセプトDS,Culdcept DS
 2008-10-16,PSP,PSP-3000,1,PSP-3000発売／勇者のくせになまいきだor2,PlayStation Portable|ゆうなま
 2008-10-16,Wii,Wii Music,3,Wii Music,ウィーミュージック
@@ -670,7 +670,7 @@ date,hw,note,level,desc,keywords
 2008-11-20,DS,サカつくDS,5,サカつくDS タッチandダイレクト,Sakatsuku DS
 2008-11-20,XB360,オトメディウ,3,オトメディウスG(ゴージャス!),Otomedius G
 2008-11-27,PS2,萌え萌え2次,5,萌え萌え2次大戦(略)☆デラックス,Moe Moe 2-ji Taisen
-2008-11-27,PSP,無双OROCHI 魔王再臨,4,無双OROCHI 魔王再臨,Warriors Orochi 2
+2008-11-27,PSP,無双OROCHI,4,無双OROCHI 魔王再臨,Warriors Orochi 2
 2008-12-11,PSP,Zwei!!,4,,ツヴァイ
 2008-12-11,Wii,タツノコVS,4,タツノコ VS. CAPCOM CROSS GENERATION OF HEROES,Tatsunoko vs. Capcom|タツカプ
 2008-12-11,Wii,WiiであそぶDKJB,5,Wiiであそぶ ドンキーコングジャングルビート,Donkey Kong Jungle Beat
@@ -708,7 +708,7 @@ date,hw,note,level,desc,keywords
 2009-04-02,PS2,ウイポ,2,Winning Post World,ウイニングポスト
 2009-04-09,Wii,朧村正,4,,Muramasa: The Demon Blade
 2009-04-18,DS,ポケダン空,4,ポケモン不思議のダンジョン 空の探検隊,Pokemon Mystery Dungeon: Explorers of Sky
-2009-04-23,XB360,H10,4,H.A.W.X,ホークス
+2009-04-23,XB360,H.A.W.X,4,H.A.W.X,ホークス
 2009-04-28,PS3,大航海時代O,4,大航海時代 Online ～Cruz del Sur～,Uncharted Waters Online
 2009-04-29,DS,メイドイン俺,4,メイドイン俺,WarioWare D.I.Y.
 2009-04-30,PSP,とらドラ,4,とらドラ・ポータブル,Toradora!
@@ -745,7 +745,7 @@ date,hw,note,level,desc,keywords
 2009-09-17,DS,サガ2秘宝伝,5,サガ2秘宝伝説 GODDESS OF DESTINY,SaGa 2
 2009-09-17,PS3,FUEL,5,FUEL,フューエル
 2009-09-17,PSP,三國無双5SP,3,真・三國無双5 Special,三国無双5|Dynasty Warriors 6
-2009-09-17,XB360,フューエル,4,FUEL,
+2009-09-17,XB360,FUEL,4,FUEL,フューエル
 2009-09-17,Wii,フォーエバーブルー2,4,フォーエバーブルー 海の呼び声,Endless Ocean: Blue World
 2009-10-01,DS,イナイレ2,3,イナズマイレブン2 ~脅威の侵略者~,Inazuma Eleven 2
 2009-10-01,Wii,Wii Fit Plus,2,Wii Fit Plus,ウィーフィットプラス
@@ -783,7 +783,7 @@ date,hw,note,level,desc,keywords
 2010-03-04,XB360,バイオショック2,2,バイオショック2,BioShock 2
 2010-03-18,PSP,MGSPEA,3,METAL GEAR SOLID PEACE WALKER,メタルギアソリッド ピースウォーカー|MGSPW
 2010-03-25,Wii,SILENT,5,SILENT HILL -SHATTERED MEMORIES-,サイレントヒル シャッタードメモリーズ
-2010-04-01,PS2,プロスピ10,1,プロ野球スピリッツ2010,Pro Yakyuu Spirits 2010
+2010-04-01,PS2,プロスピ2010,1,プロ野球スピリッツ2010,Pro Yakyuu Spirits 2010
 2010-04-01,PS3,プロスピ2010,2,プロ野球スピリッツ2010,Pro Yakyuu Spirits 2010
 2010-04-02,PSP,DOA,4,DEAD OR ALIVE Paradise,デッド オア アライブ パラダイス
 2010-04-14,DS,動物園をつくろう,4,動物園をつくろう,Zoo Tycoon
@@ -840,7 +840,7 @@ date,hw,note,level,desc,keywords
 2011-01-27,Wii,ラストストーリー,2,ラストストーリー,The Last Story
 2011-02-03,DS,逆転検事2,2,,Ace Attorney Investigations 2
 2011-02-10,PSP,テイルズ オブ ザ ワールド,3,テイルズ オブ ザ ワールド レディアントマイソロジー3,Tales of the World: Radiant Mythology 3
-2011-02-17,PS3,MARVELvsCAPCOM,3,MARVEL VS. CAPCOM 3 Fate of Two Worlds,マヴカプ3|マーベル vs. カプコン 3
+2011-02-17,PS3,MARVELvsCAPCOM3,3,MARVEL VS. CAPCOM 3 Fate of Two Worlds,マヴカプ3|マーベル vs. カプコン 3
 2011-02-17,XB360,MARVELvsCAPCOM3,2,MARVEL VS. CAPCOM 3 Fate of Two Worlds,マヴカプ3|マーベル vs. カプコン 3
 2011-02-24,Wii,ルーンファク,5,ルーンファクトリー オーシャンズ,Rune Factory: Tides of Destiny
 2011-02-26,DS,3DS発売,1,Nintendo 3DS発売,ニンテンドー3DS
@@ -896,7 +896,7 @@ date,hw,note,level,desc,keywords
 2011-10-27,Wii,星のカービィ,4,星のカービィ Wii,Kirby's Return to Dream Land
 2011-11-03,3DS,マリオ3Dランド,3,スーパーマリオ 3Dランド,Super Mario 3D Land
 2011-11-12,Wii,ポケパーク2,3,ポケパーク2 ～Beyond the World～,PokePark 2
-2011-11-17,PS3,ULTIMATE MvsC,4,ULTIMATE MARVEL VS. CAPCOM 3,アルカプ|マヴカプ3|アルティメット マーベル vs. カプコン 3
+2011-11-17,PS3,U:MARVELvsCAPCOM3,4,ULTIMATE MARVEL VS. CAPCOM 3,アルカプ|マヴカプ3|アルティメット マーベル vs. カプコン 3
 2011-11-17,XB360,U:MARVELvsCAPCOM3,3,ULTIMATE MARVEL VS. CAPCOM 3,アルカプ|マヴカプ3|アルティメット マーベル vs. カプコン 3
 2011-11-23,Wii,ゼルダスカウォ,1,ゼルダの伝説 スカイウォードソード,Skyward Sword
 2011-12-01,3DS,マリカ7,3,マリオカート7,Mario Kart 7
@@ -917,7 +917,7 @@ date,hw,note,level,desc,keywords
 2012-03-22,3DS,パルテナの鏡,3,新・光神話 パルテナの鏡,Kid Icarus: Uprising
 2012-03-29,PS3,デューク ニューケム,3,デューク ニューケム フォーエバー,Duke Nukem Forever
 2012-03-29,Vita,王と魔王と7,4,王と魔王と7人の姫君たち ~新・王様物語~,New Little King's Story
-2012-03-29,XB360,デューク,3,デューク ニューケム フォーエバー,Duke Nukem Forever
+2012-03-29,XB360,デューク ニューケム,3,デューク ニューケム フォーエバー,Duke Nukem Forever
 2012-04-05,PSP,第2次スパロボZ,2,第2次スーパーロボット大戦Z 再世篇,Super Robot Wars Z2
 2012-04-05,XB360,KinectSW,2,Kinect スター・ウォーズ,キネクト|Kinect Star Wars
 2012-04-19,3DS,FE覚醒,2,ファイアーエムブレム 覚醒,Fire Emblem Awakening
@@ -1026,7 +1026,7 @@ date,hw,note,level,desc,keywords
 2013-10-17,PS3,聖闘士星矢,5,聖闘士星矢 ブレイブ・ソルジャーズ,Saint Seiya: Brave Soldiers
 2013-10-17,WiiU,レイマン,5,レイマン・レジェンド,Rayman Legends
 2013-10-30,WiiU,Wii Sports Club,4,Wii Sports Club（DL版配信開始／パッケージ版は2014-07-17）,Wiiスポーツクラブ
-2013-10-31,Vita,ガンダムブレ,4,ガンダムブレイカー,Gundam Breaker
+2013-10-31,Vita,ガンダムブレイカー,4,ガンダムブレイカー,Gundam Breaker
 2013-10-31,WiiU,Wii Party U,3,,ウィーパーティU
 2013-11-14,Vita,VitaTV,2,,PlayStation Vita TV|PS Vita TV
 2013-11-14,3DS,ウイイレ2014,5,ワールドサッカー ウイニングイレブン 2014,Pro Evolution Soccer 2014|PES 2014
@@ -1118,7 +1118,7 @@ date,hw,note,level,desc,keywords
 2015-03-12,WiiU,マリオパーティ10,2,マリオパーティ10,マリパ10|Mario Party 10
 2015-03-17,3DS,NX発表,2,,Nintendo Switch|ニンテンドースイッチ
 2015-03-19,XBOne,FF零式,3,FINAL FANTASY 零式 HD,ファイナルファンタジー零式|Final Fantasy Type-0 HD
-2015-03-19,WiiU,ミニランド,5,マリオvs.ドンキーコング みんなでミニランド,Mario vs. Donkey Kong: Tipping Stars
+2015-03-19,WiiU,マリオvsDK,5,マリオvs.ドンキーコング みんなでミニランド,Mario vs. Donkey Kong: Tipping Stars
 2015-03-19,3DS,マリオvsDK,5,マリオvs.ドンキーコング みんなでミニランド,Mario vs. Donkey Kong: Tipping Stars
 2015-04-02,WiiU,LEGOバットマン3,5,LEGOバットマン3 ザ・ゲーム ゴッサムから宇宙へ,LEGO Batman 3
 2015-04-02,3DS,ゼノブレイド,4,ゼノブレイド (New3DS専用),Xenoblade Chronicles 3D
@@ -1189,11 +1189,11 @@ date,hw,note,level,desc,keywords
 2016-08-25,3DS,メトロイドFF,5,メトロイドプライム フェデレーションフォース,Metroid Prime: Federation Force
 2016-09-07,PS4,PS4Slim,1,CUH-2000 PS4 Slim発売,PlayStation 4|プレステ4
 2016-09-15,PS4,ペルソナ5,3,ペルソナ5,P5|Persona 5
-2016-09-21,PS4,ベルセルク無,5,ベルセルク無双,Berserk and the Band of the Hawk
+2016-09-21,PS4,ベルセルク無双,5,ベルセルク無双,Berserk and the Band of the Hawk
 2016-09-21,Vita,ベルセルク無双,1,ベルセルク無双,Berserk and the Band of the Hawk
 2016-09-27,XBOne,Forza3,1,Forza Horizon 3,フォルツァ ホライゾン3|FH3
 2016-10-13,PS4,PSVR,2,,PlayStation VR|プレイステーションVR
-2016-10-13,Vita,LEGOスタ,2,LEGO スター・ウォーズ/フォースの覚醒,LEGO Star Wars: The Force Awakens
+2016-10-13,Vita,LEGOSW,2,LEGO スター・ウォーズ/フォースの覚醒,LEGO Star Wars: The Force Awakens
 2016-10-13,WiiU,LEGOSW,4,LEGO スター・ウォーズ/フォースの覚醒,LEGO Star Wars: The Force Awakens
 2016-10-13,WiiU,ペパマリCS,3,ペーパーマリオ カラースプラッシュ,Paper Mario: Color Splash
 2016-10-20,3DS,NX映像公開,2,,Nintendo Switch|ニンテンドースイッチ
@@ -1238,7 +1238,7 @@ date,hw,note,level,desc,keywords
 2017-07-13,3DS,Hey! ピクミン,4,Hey! ピクミン,Hey! Pikmin
 2017-07-21,NSW,スプラ2,3,スプラトゥーン2,Splatoon 2
 2017-07-27,XBOne,DiRT 4,4,,ダート4
-2017-07-29,PS4,DQ11,3,,ドラゴンクエスト11|ドラクエ11|Dragon Quest XI
+2017-07-29,PS4,DQ11,3,ドラゴンクエストXI 過ぎ去りし時を求めて,ドラゴンクエスト11|ドラクエ11|Dragon Quest XI
 2017-07-29,3DS,DQ11,3,ドラゴンクエストXI 過ぎ去りし時を求めて,ドラクエ11|Dragon Quest XI
 2017-08-10,3DS,スナックワー,5,スナックワールド トレジャラーズ,The Snack World
 2017-08-10,NSW,アケアカNE,4,アケアカNEOGEOザ・キング・オブ・ファイターズ2000,KOF2000
@@ -1272,8 +1272,8 @@ date,hw,note,level,desc,keywords
 2018-03-21,PS4,ヴァルキュリア4,5,戦場のヴァルキュリア4,Valkyria Chronicles 4
 2018-03-23,3DS,名探偵ピカチュウ,3,名探偵ピカチュウ,Detective Pikachu
 2018-03-29,PS4,ファークライ5,4,ファークライ5,Far Cry 5
-2018-04-19,PS4,メタルマック,5,METAL MAX Xeno(メタルマックス ゼノ),
-2018-04-19,Vita,メタルマックス,2,METAL MAX Xeno(メタルマックス ゼノ),
+2018-04-19,PS4,メタルマックス,5,METAL MAX Xeno,メタルマックス ゼノ
+2018-04-19,Vita,メタルマックス,2,METAL MAX Xeno,メタルマックス ゼノ
 2018-04-20,PS4,ゴッド・オブ・ウォー,4,ゴッド・オブ・ウォー,God of War|GoW
 2018-04-26,3DS,デッドヒート,4,ザ・デッドヒートブレイカーズ,Dillon's Dead-Heat Breakers
 2018-04-28,NSW,"Labo1,2",3,"Nintendo Labo Toy-Con01,02",ニンテンドーラボ
@@ -1287,7 +1287,7 @@ date,hw,note,level,desc,keywords
 2018-06-25,PS4,CUH-2200,2,PS4 Slim 内部設計変更版発売,PlayStation 4|プレステ4
 2018-06-26,XBOne,ニーア,2,NieR:Automata BECOME AS GODS Edition(ニーア オートマタ ビカム アズ ゴッズ エディション),
 2018-07-13,NSW,キノピオ隊長,4,進め!キノピオ隊長,Captain Toad: Treasure Tracker
-2018-07-13,3DS,キノピオ隊長3DS,3,進め！キノピオ隊長,Captain Toad: Treasure Tracker
+2018-07-13,3DS,キノピオ隊長,3,進め!キノピオ隊長,Captain Toad: Treasure Tracker
 2018-07-17,XBOne,ハングリー,3,ハングリーシャーク ワールド,Hungry Shark World
 2018-07-26,NSW,ロケットリーグ,4,ロケットリーグ コレクターズ・エディション,ロケリ|Rocket League
 2018-07-26,PS4,ロケットリーグ,5,ロケットリーグ コレクターズ・エディション,ロケリ|Rocket League
@@ -1337,7 +1337,7 @@ date,hw,note,level,desc,keywords
 2019-04-25,XBOne,スターリンク,3,スターリンク バトル・フォー・アトラス,Starlink: Battle for Atlas
 2019-04-26,PS4,Days Gone,4,Days Gone,デイズゴーン
 2019-05-21,NSW,ソニック,5,チームソニックレーシング,Team Sonic Racing
-2019-05-21,PS4,ソニックレー,5,チームソニックレーシング,Team Sonic Racing
+2019-05-21,PS4,ソニック,5,チームソニックレーシング,Team Sonic Racing
 2019-06-13,NSW,ドラえもんのび太の牧場,5,ドラえもん のび太の牧場物語,Doraemon Story of Seasons
 2019-06-20,NSW,マリメ2,4,スーパーマリオメーカー2,Super Mario Maker 2
 2019-06-27,PS4,サムスピ,5,SAMURAI SPIRITS,サムライスピリッツ|Samurai Shodown
@@ -1449,7 +1449,7 @@ date,hw,note,level,desc,keywords
 2021-06-25,NSW,マリオゴルフ,4,マリオゴルフ スーパーラッシュ,Mario Golf: Super Rush
 2021-07-16,NSW,スカウォHD,2,ゼルダの伝説 Skyward Sword HD,スカイウォードソードHD
 2021-07-27,PS4,新すばせか,4,新すばらしきこのせかい,NEO: The World Ends with You
-2021-07-29,PS5,フーガ,4,戦場のフーガ,Fuga: Melodies of Steel
+2021-07-29,PS5,戦場のフーガ,4,戦場のフーガ,Fuga: Melodies of Steel
 2021-07-29,XSX,戦場のフーガ,4,,Fuga: Melodies of Steel
 2021-08-01,PS5,CFI1100,1,CFI1100 本体軽量モデル発売,PS5|PlayStation 5
 2021-08-19,NSW,PSO2,5,PSO2 ニュージェネシス スターターパッケージ,ファンタシースターオンライン2|NGS
@@ -1459,7 +1459,7 @@ date,hw,note,level,desc,keywords
 2021-09-09,NSW,AIR,5,,エアー
 2021-09-10,NSW,ワリオ,4,おすそわけるメイドインワリオ,WarioWare: Get It Together!
 2021-09-24,PS5,キムタク,4,LOST JUDGMENT:裁かれざる記憶,ロストジャッジメント|ジャッジアイズ
-2021-09-24,XSX,LOST,4,LOST JUDGMENT:裁かれざる記憶,ロストジャッジメント|キムタク
+2021-09-24,XSX,キムタク,4,LOST JUDGMENT:裁かれざる記憶,ロストジャッジメント|キムタク
 2021-10-08,NSW,有機ELモデル,1,有機ELモデル／メトロイド・ドレッド,Nintendo Switch OLED|Metroid Dread
 2021-10-14,PS4,鬼滅,4,鬼滅の刃 ヒノカミ血風譚,Demon Slayer
 2021-10-14,PS5,鬼滅,4,鬼滅の刃 ヒノカミ血風譚,Demon Slayer
@@ -1548,7 +1548,7 @@ date,hw,note,level,desc,keywords
 2023-02-22,XSX,如く維新,4,龍が如く 維新! 極,Like a Dragon: Ishin!
 2023-02-24,NSW,カービィWii,4,星のカービィWii DX,Kirby's Return to Dream Land Deluxe
 2023-02-24,NSW,オクトラ2,5,オクトパストラベラーII,Octopath Traveler II
-2023-03-09,NSW,零,4,零 ~月蝕の仮面~,Fatal Frame: Mask of the Lunar Eclipse|Project Zero
+2023-03-09,NSW,零 月蝕の仮面,4,零 ~月蝕の仮面~,Fatal Frame: Mask of the Lunar Eclipse|Project Zero
 2023-03-24,PS4,バイオRE,4,バイオハザード RE:4,バイオ4|バイオRE4|Resident Evil 4|Biohazard RE:4
 2023-03-24,PS5,バイオRE,4,バイオハザード RE:4,バイオ4|バイオRE4|Resident Evil 4|Biohazard RE:4
 2023-03-24,XSX,バイオRE,4,バイオハザード RE:4,バイオ4|バイオRE4|Resident Evil 4|Biohazard RE:4
@@ -1575,7 +1575,7 @@ date,hw,note,level,desc,keywords
 2023-08-22,XSX,アヴェウム,4,アヴェウムの騎士団,Immortals of Aveum
 2023-08-30,NSW,サンバDEアミーゴ,4,サンバDEアミーゴ:パーティーセントラル,Samba de Amigo
 2023-09-06,XSX,Starfield,1,Starfield,スターフィールド
-2023-09-19,PS4,Lies,4,Lies of P,ライズ オブ ピー
+2023-09-19,PS4,Lies of P,4,Lies of P,ライズ オブ ピー
 2023-09-19,PS5,Lies of P,4,Lies of P,ライズ オブ ピー
 2023-09-28,NSW,Fate/SR,5,Fate/Samurai Remnant,フェイト サムライレムナント|サムレム
 2023-10-06,NSW,名探偵ピカチュウ,4,帰ってきた 名探偵ピカチュウ,Detective Pikachu Returns
@@ -1742,7 +1742,7 @@ date,hw,note,level,desc,keywords
 2026-01-22,NS2,FF7R,5,,ファイナルファンタジー7 リメイク|Final Fantasy VII Remake
 2026-01-29,NSW,トモコレDirect,3,,トモダチコレクション|ニンテンドーダイレクト|ニンダイ
 2026-01-29,XSX,CV2,4,CODE VEIN II,コードヴェイン2
-2026-01-30,PS5,CODE VEIN II,4,,コードヴェイン2|CV2
+2026-01-30,PS5,CV2,5,CODE VEIN II,コードヴェイン2|CV2
 2026-02-05,NS2,Direct,5,Nintendo Direct 2026.2.5,ニンテンドーダイレクト|ニンダイ
 2026-02-05,NSW,DQ7R,4,ドラゴンクエストVII Reimagined,ドラクエ7|DQ7|Dragon Quest VII
 2026-02-05,NS2,DQ7R,3,ドラゴンクエストVII Reimagined,ドラクエ7|DQ7|Dragon Quest VII
@@ -1754,19 +1754,19 @@ date,hw,note,level,desc,keywords
 2026-02-12,PS5,如く極3,4,龍が如く 極3 / 龍が如く3外伝 Dark Ties,Like a Dragon Kiwami 3
 2026-02-27,PS5,バイオ9,5,,バイオハザード9|Resident Evil 9|Biohazard 9
 2026-02-27,NS2,Pokemon Presnts,5,Pokemon Presents・バイオ9発売,ポケモンプレゼンツ|バイオハザード9|Resident Evil 9
-2026-02-27,XSX,バイオ9,5,バイオハザード レクイエム,Resident Evil Requiem
+2026-02-27,XSX,バイオ9,3,バイオハザード レクイエム,Resident Evil Requiem
 2026-02-27,NS2,バイオ9,5,バイオハザード レクイエム,Resident Evil Requiem
 2026-03-05,NS2,ぽこあポケモン,3,,Pokopia
 2026-03-13,NS2,MHストーリーズ3,5,,モンスターハンターストーリーズ3|モンハンストーリーズ3|Monster Hunter Stories 3
-2026-03-20,PS5,紅の砂漠,4,,Crimson Desert
+2026-03-20,PS5,紅の砂漠,5,,Crimson Desert
 2026-03-20,XSX,紅の砂漠,4,紅の砂漠(Crimson Desert),
 2026-03-27,NSW,ロックマン,4,流星のロックマン パーフェクトコレクション,Mega Man Star Force
 2026-03-27,PS4,ロックマン,3,流星のロックマン パーフェクトコレクション,Mega Man Star Force
 2026-04-02,PS5,値上げ,2,17000円 値上げ,PS5|PlayStation 5
 2026-04-16,NS2,トモコレ,4,トモダチコレクション,Tomodachi Life
 2026-04-16,NSW,トモコレ,3,トモダチコレクション,Tomodachi Life
-2026-04-17,PS5,PRAGMATA,5,,プラグマタ
-2026-04-17,XSX,プラグマタ,5,,PRAGMATA
+2026-04-17,PS5,PRAGMATA,5,プラグマタ,プラグマタ
+2026-04-17,XSX,PRAGMATA,3,プラグマタ,PRAGMATA
 2026-05-08,NS2,値上げ発表,1,Switch2の値上げ予告,ニンテンドースイッチ2|Nintendo Switch 2
 2026-05-08,NSW,値上げ発表,2,Switchの値上げ予告,ニンテンドースイッチ|Nintendo Switch
 2026-05-19,XSX,FH6,2,Forza Horizon 6,フォルツァ ホライゾン6
@@ -1774,7 +1774,7 @@ date,hw,note,level,desc,keywords
 2026-05-25,NS2,値上げ実施,2,Switch2 値上げ実施,ニンテンドースイッチ2|Nintendo Switch 2
 2026-05-25,NSW,値上げ実施,1,Switch 値上げ実施,ニンテンドースイッチ|Nintendo Switch
 2026-05-27,PS5,007ファーストライト,5,007ファーストライト,007 First Light
-2026-06-02,PS5,State of Play,4,State of Play,ステートオブプレイ
+2026-06-02,PS5,State of Play,5,State of Play,ステートオブプレイ
 2026-06-03,NS2,FF7R2,5,FFVII REBIRTH,ファイナルファンタジー7 リバース|FF7リバース|Final Fantasy VII Rebirth
 2026-06-04,NS2,eFootball Kick-Off,5,eFootball Kick-Off！,イーフト|ウイイレ
 2026-06-09,NS2,Direct,5,Nintendo Direct 2026.6.9,ニンテンドーダイレクト|ニンダイ
@@ -1782,13 +1782,13 @@ date,hw,note,level,desc,keywords
 2026-06-18,PS5,エリオット,5,冒険家エリオットの千年物語,Elliot
 2026-06-18,XSX,エリオット,5,冒険家エリオットの千年物語,Elliot
 2026-06-25,NS2,Star Fox,5,Star Fox,スターフォックス
-2026-06-25,NSW,メダロット,4,メダロット カードロボトルRB クワガタVer.,Medabots
+2026-06-25,NSW,メダロット,5,メダロット カードロボトルRB クワガタVer.,Medabots
 2026-07-01,PS5,ディスク終了発表,2,ディスクでのゲーム提供の終了予告,PS5|PlayStation 5
 2026-07-02,NSW,リズム天国,2,リズム天国 ミラクルスターズ,Rhythm Heaven
-2026-07-02,NSW,ゴエモン,4,がんばれゴエモン大集合！,Ganbare Goemon
+2026-07-02,NSW,ゴエモン,5,がんばれゴエモン大集合！,Ganbare Goemon
 2026-07-09,XSX,エコーズオブ,4,Echoes of Aincrad(エコーズ オブ アインクラッド),SAO|ソードアート・オンライン
 2026-07-23,NS2,レイダース,4,スプラトゥーン・レイダース,Splatoon Raiders
-2026-07-30,NSW,ほの暮し,5,ほの暮しの庭,
+2026-07-30,NSW,ほの暮し,4,ほの暮しの庭,
 2026-07-30,PS5,ほの暮し,5,ほの暮しの庭,
 2026-08-01,XSX,値上げ,1,Xbox Series X|S 値上げ,エックスボックス
 2026-08-04,PS5,Beast of Reincarnation,5,Beast of Reincarnation,ビースト オブ リインカーネーション
@@ -1806,7 +1806,7 @@ date,hw,note,level,desc,keywords
 2026-09-17,NS2,FE万紫千紅,4,ファイアーエムブレム万紫千紅,Fire Emblem
 2026-09-17,PS5,TGS2026,5,東京ゲームショウ2026 9/17~9/21,Tokyo Game Show
 2026-09-17,NSW,アナザーエデン,5,アナザーエデン ビギンズ,アナデン|Another Eden
-2026-09-24,PS5,SILENT HILL,5,SILENT HILL:Townfall,サイレントヒル タウンフォール
+2026-09-24,PS5,SILENT HILL,3,SILENT HILL:Townfall,サイレントヒル タウンフォール
 2026-09-24,NS2,ダビスタ2,5,ダービースタリオン2,Derby Stallion 2
 2026-10-01,PS5,真三國無双2,5,真・三國無双2 with 猛将伝 Remastered,三国無双2|Dynasty Warriors 3
 2026-10-02,PS5,AC8,3,ACE COMBAT8,エースコンバット8|エスコン8
@@ -1814,43 +1814,37 @@ date,hw,note,level,desc,keywords
 2026-10-08,NS2,KH3コレ,5,KINGDOM HEARTS Collection,キングダムハーツ
 2026-10-08,PS5,KH3コレ,5,KINGDOM HEARTS Collection,キングダムハーツ
 2026-10-22,NS2,スポーツ,5,Nintendo Switch Sports Resort,スイッチスポーツリゾート
-2026-10-22,NSW,FFレゾナンス,4,ファイナルファンタジー レゾナンス,Final Fantasy Resonance
+2026-10-22,NSW,FFレゾナンス,5,ファイナルファンタジー レゾナンス,Final Fantasy Resonance
 2026-10-22,XSX,FFレゾナンス,4,ファイナルファンタジー レゾナンス,Final Fantasy Resonance
 2026-10-22,NS2,FFレゾナンス,5,ファイナルファンタジー レゾナンス,Final Fantasy Resonance
 2026-10-22,PS5,FFレゾナンス,4,ファイナルファンタジー レゾナンス,Final Fantasy Resonance
-2026-10-23,PS5,CoD:MW4,5,Call of Duty:Modern Warfare4,コール オブ デューティ モダン・ウォーフェア4
+2026-10-23,PS5,CoD:MW4,4,Call of Duty:Modern Warfare4,コール オブ デューティ モダン・ウォーフェア4
 2026-10-23,NS2,CoD:MW4,5,Call of Duty:Modern Warfare4,コール オブ デューティ モダン・ウォーフェア4
 2026-10-28,NS2,Minecraft,5,Minecraft(Swtich2版),マイクラ|マインクラフト
 2026-10-29,NS2,ゼルダモデル,2,ゼルダの伝説40周年記念モデル,Switch2
 2026-11-05,NS2,時のオカリナ,3,ゼルダの伝説 時のオカリナ,時オカ|Ocarina of Time
-2026-11-05,NSW,夢幻桜楼閣,5,,Mugen Ourokaku
+2026-11-05,NSW,夢幻桜楼閣,4,,Mugen Ourokaku
 2026-11-06,NS2,Stellar Blade,5,Steller Blade Complete Edition,ステラーブレイド
 2026-11-12,NS2,選べるセット発売,5,選べるソフトセット発売,Switch2
 2026-11-19,PS5,GTA6,1,PS5DE ミッドナイトブラック・GTAVI,グラセフ6|グランド・セフト・オート6|Grand Theft Auto VI
 2026-11-19,XSX,GTA6,2,グランド・セフト・オートVI,グラセフ6|GTAVI|Grand Theft Auto VI
 2026-12-03,NS2,DQM4,5,ドラクエモンスターズ4,ドラゴンクエストモンスターズ4|Dragon Quest Monsters 4
-2026-12-03,NSW,DQM4,5,ドラクエモンスターズ4,ドラゴンクエストモンスターズ4|Dragon Quest Monsters 4
-2026-12-03,PS5,DQM4,5,ドラクエモンスターズ4,ドラゴンクエストモンスターズ4|Dragon Quest Monsters 4
-2026-12-04,NS2,MHワイルズ,4,モンスターハンターワイルズ,モンハンワイルズ|MHWs|Monster Hunter Wilds
+2026-12-03,NSW,DQM4,3,ドラクエモンスターズ4,ドラゴンクエストモンスターズ4|Dragon Quest Monsters 4
+2026-12-03,PS5,DQM4,4,ドラクエモンスターズ4,ドラゴンクエストモンスターズ4|Dragon Quest Monsters 4
+2026-12-04,NS2,MHWs,4,モンスターハンターワイルズ,モンハンワイルズ|MHWs|Monster Hunter Wilds
 2026-12-10,PS5,レイトン教授,5,レイトン教授と蒸気の新世界,Professor Layton and the New World of Steam
 2026-12-10,NS2,レイトン教授,5,レイトン教授と蒸気の新世界,Professor Layton and the New World of Steam
-2026-12-10,NSW,レイトン教授,5,レイトン教授と蒸気の新世界,Professor Layton and the New World of Steam
-2027-01-15,NS2,FixBoxing刀剣乱舞,4,Fit Boxing 刀剣乱舞 -出陣！えくささいず本丸-,フィットボクシング|とうらぶ
-2027-01-15,NSW,FixBoxing刀剣乱舞,4,Fit Boxing 刀剣乱舞 -出陣！えくささいず本丸-,フィットボクシング|とうらぶ
-2027-01-28,NS2,METROID RAVENOUS,2,メトロイドRAVENOUS,Metroid Ravenous
-2027-01-28,PS5,Fate/EXRA Record,4,Fate/EXRA Record ,フェイト エクストラ レコード|Fate/EXTRA Record
-2027-01-28,NS2,Fate/EXRA Record,4,Fate/EXRA Record,フェイト エクストラ レコード|Fate/EXTRA Record
-2027-01-28,NSW,Fate/EXRA Record,4,Fate/EXRA Record ,フェイト エクストラ レコード|Fate/EXTRA Record
-2027-01-28,PS4,Fate/EXRA Record,4,Fate/EXRA Record ,フェイト エクストラ レコード|Fate/EXTRA Record
-2027-02-04,PS5,朧村正怪奇譚,4,朧村正怪奇譚 ,Muramasa
-2027-02-04,NS2,朧村正怪奇譚,4,朧村正怪奇譚,Muramasa
-2027-02-04,NSW,朧村正怪奇譚,4,朧村正怪奇譚 ,Muramasa
-2027-02-18,XSX,P4R,3,ペルソナ4リバイバル,Persona 4 Revival
-2027-02-18,PS5,P4R,3,ペルソナ4リバイバル,Persona 4 Revival
-2027-03-04,NSW,カービー・ビヨンド,2,星のカービィ ワールドビヨンド,Kirby World Beyond
-2027-03-05,PS5,GUNDAM,3,GUNDAM ROGUE ORBIT,ガンダム ローグオービット
-2027-03-05,XSX,GUNDAM,3,GUNDAM ROGUE ORBIT,ガンダム ローグオービット
-2027-04-08,PS5,FF7R3,2,FFVII REVELATION,ファイナルファンタジー7|Final Fantasy VII Revelation
-2027-04-08,NS2,FF7R3,2,FFVII REVELATION,ファイナルファンタジー7|Final Fantasy VII Revelation
-2027-04-08,XSX,FF7R3,2,FFVII REVELATION,ファイナルファンタジー7|Final Fantasy VII Revelation
-2027-05-20,NS2,P4R,4,ペルソナ4リバイバル,Persona 4 Revival
+2026-12-10,NSW,レイトン教授,4,レイトン教授と蒸気の新世界,Professor Layton and the New World of Steam
+2026-12-10,XSX,進撃の巨人3,3,進撃の巨人3,Attack on Titan 3|AOT3
+2026-12-17,NSW,なら☆こい,5,なら☆こい 〜古代人なれど恋したひ〜,ならこい|Nara Koi
+2026-12-17,PS5,コーヒートーク東京,5,コーヒートーク トーキョー,Coffee Talk Tokyo
+2026-12-24,NSW,Aeruta,5,Aeruta,アルタ
+2026-12-24,PS5,Aeruta,5,Aeruta,アルタ
+2027-01-14,NSW,ダンガンロンパ2×2,5,スーパーダンガンロンパ2×2,ダンロン2×2|Super Danganronpa 2x2
+2027-01-15,NS2,FB刀剣乱舞,5,Fit Boxing 刀剣乱舞 -出陣！えくささいず本丸-,フィットボクシング|とうらぶ
+2027-01-15,XSX,STRANGER THAN HEAVEN,5,STRANGER THAN HEAVEN,ストレンジャー ザン ヘブン|龍が如くスタジオ
+2027-01-15,PS5,ANANTA,5,無限大 ANANTA,ANANTA|アナタ|Project Mugen
+2027-01-27,PS5,FH6,3,Forza Horizon 6,フォルツァ ホライゾン6
+2027-01-28,NSW,Fate/EXTRA Record,5,Fate/EXTRA Record,フェイト エクストラ レコード
+2027-01-28,NS2,METROID RAVENOUS,3,メトロイドRAVENOUS,Metroid Ravenous
+2027-01-28,XSX,仁王3 CE,5,仁王3 Complete Edition,Nioh 3 Complete Edition
