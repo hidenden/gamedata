@@ -461,16 +461,28 @@ def monthly_overview(alt, g, mo, pl, sales_chart, scope, view):
 
 
 @app.cell(hide_code=True)
-def weekly_annotation_slider(mo):
-    annotation_level = mo.ui.slider(
-        start=0,
-        stop=5,
-        step=1,
-        value=3,
-        show_value=True,
-        label="表示する注釈レベルの上限",
+def annotation_sliders(mo):
+    # タブを切り替えても画面ごとの注釈レベルを保持する。
+    def _annotation_slider():
+        return mo.ui.slider(
+            start=0,
+            stop=5,
+            step=1,
+            value=3,
+            show_value=True,
+            label="表示する注釈レベルの上限",
+        )
+
+    market_annotation_level = _annotation_slider()
+    machine_annotation_level = _annotation_slider()
+    compare_annotation_level = _annotation_slider()
+    cumulative_annotation_level = _annotation_slider()
+    return (
+        compare_annotation_level,
+        cumulative_annotation_level,
+        machine_annotation_level,
+        market_annotation_level,
     )
-    return (annotation_level,)
 
 
 @app.cell(hide_code=True)
@@ -507,20 +519,24 @@ def weekly_detail_window(g, mo, month_chart, pl, scope):
 
 @app.cell(hide_code=True)
 def weekly_detail_heading(
-    annotation_level,
     dim_weekly_line,
     ma13_toggle,
     ma4_toggle,
     ma52_toggle,
+    machine_annotation_level,
+    market_annotation_level,
+    market_view,
     mo,
     weekly_window_label,
 ):
+    _slider = market_annotation_level if market_view else machine_annotation_level
+    weekly_annotation_level = _slider.value
     _section = mo.vstack(
         [
             mo.md(f"### 週間販売台数　{weekly_window_label}"),
             mo.hstack(
                 [
-                    annotation_level,
+                    _slider,
                     ma4_toggle,
                     ma13_toggle,
                     ma52_toggle,
@@ -534,6 +550,7 @@ def weekly_detail_heading(
         ]
     )
     mo.Html(f'<div class="gh-section">{_section}</div>')
+    return (weekly_annotation_level,)
 
 
 @app.cell(hide_code=True)
@@ -555,7 +572,6 @@ def weekly_machine_picker(detail_hardware, g, market_view, mo):
 @app.cell(hide_code=True)
 def weekly_detail(
     alt,
-    annotation_level,
     detail_begin,
     detail_end,
     detail_hardware,
@@ -569,6 +585,7 @@ def weekly_detail(
     sales,
     sales_chart,
     timedelta,
+    weekly_annotation_level,
     weekly_machine_toggles,
 ):
     _shown = detail_hardware
@@ -585,7 +602,7 @@ def weekly_detail(
         hw=_shown,
         begin=detail_begin,
         end=detail_end,
-        annotation_level=annotation_level.value,
+        annotation_level=weekly_annotation_level,
         padding_begin=1,
         padding_end=1,
     )
@@ -960,16 +977,16 @@ def compare_controls(
 
 
 @app.cell(hide_code=True)
-def compare_annotation_control(annotation_level, mo, view):
+def compare_annotation_control(compare_annotation_level, mo, view):
     mo.stop(view.value != "年別比較")
-    annotation_level
+    compare_annotation_level
 
 
 @app.cell(hide_code=True)
 def comparison(
     alt,
-    annotation_level,
     annotations,
+    compare_annotation_level,
     compare_calendar_mode,
     date,
     grain,
@@ -1013,7 +1030,7 @@ def comparison(
     _events = annotations.filter(
         (pl.col("hw") == _rows["hw"][0])
         & (pl.col("report_date") <= week.value)
-        & pl.col("level").is_between(1, annotation_level.value)
+        & pl.col("level").is_between(1, compare_annotation_level.value)
     ).sort(["level", "id"])
     _week_events = _events.unique(subset="report_date", keep="first").select(
         "report_date", "note", "desc"
@@ -1649,7 +1666,7 @@ def cumulative_widgets(mo, pl, sales):
 
 @app.cell(hide_code=True)
 def cumulative_controls(
-    annotation_level,
+    cumulative_annotation_level,
     cumulative_machines,
     cumulative_max_week,
     mo,
@@ -1661,7 +1678,7 @@ def cumulative_controls(
             mo.md("### 発売からの累計販売台数"),
             cumulative_machines,
             mo.hstack(
-                [cumulative_max_week, annotation_level],
+                [cumulative_max_week, cumulative_annotation_level],
                 wrap=True,
                 justify="start",
                 gap=2,
@@ -1673,8 +1690,8 @@ def cumulative_controls(
 @app.cell(hide_code=True)
 def cumulative_plot(
     alt,
-    annotation_level,
     annotations,
+    cumulative_annotation_level,
     cumulative_machines,
     cumulative_max_week,
     g,
@@ -1699,7 +1716,7 @@ def cumulative_plot(
     mo.stop(cumulative_rows.is_empty(), mo.md("表示範囲に販売記録がありません。"))
     _events = (
         annotations.filter(
-            pl.col("level").is_between(1, annotation_level.value)
+            pl.col("level").is_between(1, cumulative_annotation_level.value)
             & (pl.col("report_date") <= week.value)
         )
         .sort(["level", "id"])
