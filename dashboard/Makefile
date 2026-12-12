@@ -49,7 +49,8 @@ ifeq ($(strip $(html_files)),)
 	$(error notebook が見つかりません: notebooks/)
 endif
 
+css_files := $(wildcard notebooks/*.css)
 # 展開した notebook 名に空白がある場合も、前提ファイル1個として扱う。
 .SECONDEXPANSION:
-$(public)/%.html: $$(call make_path,notebooks/$$*.py) tools/export_notebooks.py $(build_config)
+$(public)/%.html: $$(call make_path,notebooks/$$*.py) $(css_files) tools/export_notebooks.py $(build_config)
 	$(run) tools/export_notebooks.py $(call quote,$<)

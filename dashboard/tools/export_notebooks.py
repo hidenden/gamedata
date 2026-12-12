@@ -34,6 +34,7 @@ def main() -> None:
                     "--mode", "run", "--single-file", "--no-execute", "-o", str(target),
                 ],
                 check=True,
+                cwd=notebook.parent,
             )
         for html in stage.rglob("*.html"):
             target = OUTPUT / html.relative_to(stage)

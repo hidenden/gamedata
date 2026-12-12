@@ -1,7 +1,11 @@
 import marimo
 
 __generated_with = "0.26.1"
-app = marimo.App(width="full", app_title="ゲーム機販売ダッシュボード")
+app = marimo.App(
+    width="full",
+    app_title="ゲーム機販売ダッシュボード",
+    css_file="custom.css",
+)
 
 
 @app.cell
@@ -31,22 +35,253 @@ async def _():
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md("""
-    # 国内ゲーム機販売
-    version 2.0
-    """)
+def _(mo, sales):
+    _latest_date = sales["report_date"].max() if not sales.is_empty() else None
+    _first_date = sales["report_date"].min() if not sales.is_empty() else None
+    _hw_count = sales["hw"].n_unique() if not sales.is_empty() else 0
+    _latest_str = f"{_latest_date:%Y/%m/%d}" if _latest_date else "—"
+    _span_str = (
+        f"{_first_date:%Y} – {_latest_date:%Y}"
+        if (_first_date and _latest_date)
+        else "—"
+    )
+
+    _hero = f"""
+    <div class="gd-hero">
+      <div class="gd-hero-inner">
+        <div>
+          <div class="gd-hero-eyebrow">
+            <span class="gd-live-pill"><span class="gd-live-dot"></span>Market Intelligence</span>
+            <span class="gd-version-pill">v2.0</span>
+          </div>
+          <h1 class="gd-hero-title">国内ゲーム機販売アナリティクス</h1>
+          <p class="gd-hero-subtitle">Japan Console Hardware Sales Dashboard · 週次動向・機種比較・シェア・イベント影響分析</p>
+        </div>
+        <div class="gd-hero-stats">
+          <div class="gd-hero-stat">
+            <div class="gd-hero-stat-label">最新集計週</div>
+            <div class="gd-hero-stat-val">{_latest_str}</div>
+          </div>
+          <div class="gd-hero-stat">
+            <div class="gd-hero-stat-label">収録ハード</div>
+            <div class="gd-hero-stat-val">{_hw_count} 機種</div>
+          </div>
+          <div class="gd-hero-stat">
+            <div class="gd-hero-stat-label">データ期間</div>
+            <div class="gd-hero-stat-val">{_span_str}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+
+    mo.Html(_hero)
+
+    return
 
 
 @app.cell(hide_code=True)
-def _(g):
+def _(g, mo):
     from datetime import date, timedelta
+    from html import escape as _html_escape
     import altair as alt
     import polars as pl
 
+
+    def _gamedata_modern_theme():
+        _font = (
+            '"Inter", "Noto Sans JP", "Hiragino Sans", '
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+        )
+        return {
+            "usermeta": {
+                "embedOptions": {
+                    "actions": {
+                        "export": True,
+                        "source": False,
+                        "compiled": False,
+                        "editor": False,
+                    },
+                    "scaleFactor": 2,
+                }
+            },
+            "config": {
+                "background": "transparent",
+                "font": _font,
+                "padding": {"left": 8, "right": 12, "top": 10, "bottom": 8},
+                "timeFormat": "%Y-%m-%d",
+                "view": {
+                    "stroke": "transparent",
+                    "width": 860,
+                    "height": 400,
+                },
+                "title": {
+                    "font": _font,
+                    "fontSize": 15,
+                    "fontWeight": 700,
+                    "color": "#0f172a",
+                    "subtitleFont": _font,
+                    "subtitleFontSize": 12,
+                    "subtitleColor": "#64748b",
+                    "anchor": "start",
+                    "offset": 12,
+                },
+                "axis": {
+                    "labelFont": _font,
+                    "titleFont": _font,
+                    "labelFontSize": 11.5,
+                    "labelColor": "#475569",
+                    "labelPadding": 6,
+                    "titleFontSize": 12,
+                    "titleFontWeight": 600,
+                    "titleColor": "#334155",
+                    "titlePadding": 10,
+                    "domainColor": "#cbd5e1",
+                    "domainWidth": 1,
+                    "tickColor": "#cbd5e1",
+                    "tickSize": 4,
+                    "gridColor": "#e2e8f0",
+                    "gridOpacity": 0.85,
+                    "gridDash": [2, 3],
+                },
+                "axisX": {
+                    "grid": False,
+                    "labelAngle": 0,
+                },
+                "axisY": {
+                    "domain": False,
+                    "ticks": False,
+                    "grid": True,
+                },
+                "legend": {
+                    "labelFont": _font,
+                    "titleFont": _font,
+                    "labelFontSize": 12,
+                    "labelColor": "#334155",
+                    "titleFontSize": 11.5,
+                    "titleFontWeight": 600,
+                    "titleColor": "#475569",
+                    "symbolSize": 90,
+                    "symbolStrokeWidth": 2.5,
+                    "padding": 6,
+                    "offset": 12,
+                },
+                "header": {
+                    "labelFont": _font,
+                    "titleFont": _font,
+                    "labelFontSize": 13,
+                    "labelFontWeight": 600,
+                    "labelColor": "#1e293b",
+                    "titleFontSize": 14,
+                    "titleColor": "#0f172a",
+                },
+                "line": {
+                    "strokeWidth": 2.4,
+                    "strokeCap": "round",
+                    "strokeJoin": "round",
+                },
+                "bar": {
+                    "cornerRadiusTopLeft": 3,
+                    "cornerRadiusTopRight": 3,
+                },
+                "point": {
+                    "filled": True,
+                    "size": 55,
+                    "opacity": 0.9,
+                },
+                "text": {
+                    "font": _font,
+                    "fontSize": 10.5,
+                    "fontWeight": 600,
+                    "opacity": 0.9,
+                    "limit": 160,
+                },
+            },
+        }
+
+
+    if hasattr(alt, "theme"):
+        alt.theme.register("gamedata_modern", enable=True)(_gamedata_modern_theme)
+    else:
+        alt.themes.register("gamedata_modern", _gamedata_modern_theme)
+        alt.themes.enable("gamedata_modern")
+
+
+    def ui_section_header(title, subtitle=None, badge=None):
+        _badge_html = (
+            f'<span class="gd-section-badge">{_html_escape(str(badge))}</span>'
+            if badge
+            else ""
+        )
+        _sub_html = (
+            f'<p class="gd-section-sub">{_html_escape(str(subtitle))}</p>'
+            if subtitle
+            else ""
+        )
+        return mo.Html(
+            f"""<div class="gd-section-header">
+      <div class="gd-section-title-row">
+        <span class="gd-section-bar"></span>
+        <h3 class="gd-section-title">{_html_escape(str(title))}</h3>
+        {_badge_html}
+      </div>
+      {_sub_html}
+    </div>"""
+        )
+
+
+    def ui_kpi_card(
+        label, value, delta=None, direction=None, caption=None, accent="indigo"
+    ):
+        _dir_cls = (
+            "gd-delta-up"
+            if direction == "increase"
+            else "gd-delta-down"
+            if direction == "decrease"
+            else "gd-delta-flat"
+        )
+        _arrow = (
+            "▲ "
+            if direction == "increase"
+            else "▼ "
+            if direction == "decrease"
+            else ""
+        )
+        _delta_html = (
+            f'<span class="gd-kpi-delta {_dir_cls}">{_arrow}{_html_escape(str(delta))}</span>'
+            if delta
+            else ""
+        )
+        _cap_html = (
+            f'<div class="gd-kpi-caption">{_html_escape(str(caption))}</div>'
+            if caption
+            else ""
+        )
+        return f"""<div class="gd-kpi-card gd-accent-{_html_escape(accent)}">
+      <div class="gd-kpi-label">{_html_escape(str(label))}</div>
+      <div class="gd-kpi-value">{_html_escape(str(value))}</div>
+      <div class="gd-kpi-meta">{_delta_html}{_cap_html}</div>
+    </div>"""
+
+
+    def ui_kpi_grid(cards_html):
+        return mo.Html(f'<div class="gd-kpi-grid">{"".join(cards_html)}</div>')
+
+
     sales = g.load_hard_sales().filter(pl.col("hw") != "PKS")
     annotations = g.load_hard_annotation().filter(pl.col("hw") != "PKS")
-    return alt, annotations, date, pl, sales, timedelta
+
+    return (
+        alt,
+        annotations,
+        date,
+        pl,
+        sales,
+        timedelta,
+        ui_kpi_card,
+        ui_kpi_grid,
+        ui_section_header,
+    )
 
 
 @app.cell(hide_code=True)
@@ -75,14 +310,21 @@ def _(mo, sales):
         value="市場の振り返り",
         inline=True,
     )
-    view
+    mo.Html(f'<div class="gd-nav-bar">{view}</div>')
+
     return view, week
 
 
 @app.cell(hide_code=True)
-def baseline_control(mo, view, week):
+def baseline_control(machine, mo, view, week):
     mo.stop(view.value in ("販売記録", "メーカーシェア", "イベント検索"))
-    week
+    _needs_machine = view.value in ("機種サマリー", "年別比較")
+    _controls = [week, machine] if _needs_machine else [week]
+    mo.Html(
+        f'<div class="gd-toolbar">{"".join(f"{c}" for c in _controls)}</div>'
+    )
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -122,19 +364,10 @@ def machine_picker(mo, sales):
 
 
 @app.cell(hide_code=True)
-def machine_control(machine, mo, view):
-    mo.stop(
-        view.value
-        in (
-            "市場の振り返り",
-            "ライフサイクル/季節",
-            "累計",
-            "販売記録",
-            "メーカーシェア",
-            "イベント検索",
-        )
-    )
-    machine
+def machine_control(mo):
+    mo.stop(True)
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -160,6 +393,9 @@ def summary_panel(
     pl,
     ranking,
     timedelta,
+    ui_kpi_card,
+    ui_kpi_grid,
+    ui_section_header,
     view,
     week,
 ):
@@ -257,26 +493,49 @@ def summary_panel(
             週間シェア="share",
             直近のイベント=pl.col("event").fill_null("—"),
         )
-        _metrics = [
-            mo.stat(
+
+        _top_name = str(_current["hw"][0]) if _current.height else "—"
+        _top_units = int(_current["units"][0]) if _current.height else 0
+        _top_share = (_top_units / _total) if (_total > 0 and _current.height) else None
+
+        _kpi_cards = [
+            ui_kpi_card(
+                "週間販売台数",
                 f"{_total:,} 台",
-                label="週間販売台数",
-                caption=f"前週比 {_fmt_delta(_wow_diff, _wow_pct)}",
+                delta=f"{_wow_pct:+.1%}" if _wow_pct is not None else None,
                 direction=_dir(_wow_diff),
-                bordered=True,
-            ),
-            mo.stat(
-                f"{_yoy_pct:+.1%}" if _yoy_pct is not None else "—",
-                label="前年同週比",
                 caption=(
-                    f"{_yoy_diff:+,} 台（{_yoy_date:%Y/%m/%d}比）"
-                    if _yoy_diff is not None and _yoy_date is not None
+                    f"前週比 {_wow_diff:+,} 台"
+                    if _wow_diff is not None
+                    else "前週データなし"
+                ),
+                accent="indigo",
+            ),
+            ui_kpi_card(
+                "前年同週比",
+                f"{_yoy_pct:+.1%}" if _yoy_pct is not None else "—",
+                delta=f"{_yoy_diff:+,} 台" if _yoy_diff is not None else None,
+                direction=_dir(_yoy_diff),
+                caption=(
+                    f"{_yoy_date:%Y/%m/%d} 比"
+                    if _yoy_date is not None
                     else "前年同週データなし"
                 ),
-                direction=_dir(_yoy_diff),
-                bordered=True,
+                accent="cyan",
             ),
-            mo.stat(f"{_current.height} 機種", label="集計機種", bordered=True),
+            ui_kpi_card(
+                "週間トップ機種",
+                _top_name,
+                delta=f"シェア {_top_share:.1%}" if _top_share is not None else None,
+                caption=f"{_top_units:,} 台" if _current.height else "データなし",
+                accent="emerald",
+            ),
+            ui_kpi_card(
+                "集計対象ハード",
+                f"{_current.height} 機種",
+                caption=f"基準週 {week.value:%Y/%m/%d}",
+                accent="violet",
+            ),
         ]
         _table = mo.ui.table(
             _sales_table,
@@ -287,7 +546,16 @@ def summary_panel(
             format_mapping={"販売台数": "{:,}", "週間シェア": "{:.1%}"},
         )
         _panel = mo.vstack(
-            [mo.hstack(_metrics, wrap=True, justify="start", gap=2), _table]
+            [
+                ui_section_header(
+                    "週次マーケットサマリー",
+                    subtitle=f"{week.value:%Y年%m月%d日} 集計末日時点の機種別実績",
+                    badge="Weekly Snapshot",
+                ),
+                ui_kpi_grid(_kpi_cards),
+                _table,
+            ],
+            gap=0.75,
         )
     else:
         _row = ranking.filter(pl.col("hw") == machine.value).row(0, named=True)
@@ -299,30 +567,55 @@ def summary_panel(
         _launch_units = (
             f"{_launch['units'].sum():,} 台" if _launch.height else "記録なし"
         )
-        _metrics = [
-            mo.stat(f"{_row['total']:,} 台", label="累計販売台数"),
-            mo.stat(f"{_row['weeks']:,} 週", label="記録週数"),
-            mo.stat(_launch_units, label="発売週の販売台数"),
-            mo.stat(f"{_row['total'] / _row['weeks']:,.0f} 台", label="平均週販"),
-            mo.stat(
-                f"{_row['rank']} 位",
-                label="歴代累計順位",
-                caption=f"集計対象 {ranking.height} 機種",
+        _profile = mo.Html(
+            f"""<div class="gd-profile-strip">
+      <div class="gd-profile-name">{_row['full_name']}</div>
+      <div class="gd-profile-meta">
+        <span class="gd-meta-chip">発売日 {_launch_label}</span>
+        <span class="gd-meta-chip">記録期間 {_row['first']:%Y/%m/%d} 〜 {_row['last']:%Y/%m/%d}</span>
+      </div>
+    </div>"""
+        )
+        _kpi_cards = [
+            ui_kpi_card(
+                "累計販売台数",
+                f"{_row['total']:,} 台",
+                caption=f"{week.value:%Y/%m/%d} 時点",
+                accent="indigo",
+            ),
+            ui_kpi_card(
+                "歴代累計順位",
+                f"{int(_row['rank'])} 位",
+                caption=f"集計対象 {ranking.height} 機種中",
+                accent="amber",
+            ),
+            ui_kpi_card(
+                "発売週の販売台数",
+                _launch_units,
+                caption=f"発売日 {_launch_label}",
+                accent="cyan",
+            ),
+            ui_kpi_card(
+                "平均週販",
+                f"{_row['total'] / _row['weeks']:,.0f} 台",
+                caption="全記録週の平均ペース",
+                accent="emerald",
+            ),
+            ui_kpi_card(
+                "記録週数",
+                f"{_row['weeks']:,} 週",
+                caption=f"約 {_row['weeks'] / 52:.1f} 年分",
+                accent="violet",
             ),
         ]
-        _panel = mo.vstack(
-            [
-                mo.md(
-                    f"**{_row['full_name']}**　発売日　{_launch_label}　記録期間　{_row['first']:%Y/%m/%d} 〜 {_row['last']:%Y/%m/%d}"
-                ),
-                mo.hstack(_metrics, wrap=True, justify="start", gap=2),
-            ]
-        )
+        _panel = mo.vstack([_profile, ui_kpi_grid(_kpi_cards)], gap=0.75)
     _panel
+
+    return
 
 
 @app.cell(hide_code=True)
-def monthly_overview(alt, g, mo, pl, scope, view):
+def monthly_overview(alt, g, mo, pl, scope, ui_section_header, view):
     from datetime import date as _date
 
     mo.stop(view.value in ("年別比較", "ライフサイクル/季節", "累計", "イベント検索"))
@@ -370,23 +663,27 @@ def monthly_overview(alt, g, mo, pl, scope, view):
             ],
         )
         .add_params(brush)
-        .properties(width=max(300, len(_periods) * 18), height=165)
+        .properties(width=max(300, len(_periods) * 18), height=175)
     )
     month_chart = mo.ui.altair_chart(_overview, legend_selection=False)
     if _months.is_empty():
         _body = mo.md("2000年1月以降の対象期間に販売記録がありません。")
     else:
-        _body = mo.vstack(
-            [
-                mo.md(
-                    "横にスクロールして過去へ移動し、調べたい月をドラッグすると下に週販が表示されます。"
-                ),
-                mo.vstack([month_chart])
-                .style({"width": "max-content", "direction": "ltr"})
-                .style({"max-width": "100%", "overflow-x": "auto", "direction": "rtl"}),
-            ]
-        )
-    mo.vstack([mo.md("### 月間販売台数"), _body])
+        _body = mo.vstack([month_chart]).style(
+            {"width": "max-content", "direction": "ltr"}
+        ).style({"max-width": "100%", "overflow-x": "auto", "direction": "rtl"})
+    mo.vstack(
+        [
+            ui_section_header(
+                "月間販売台数",
+                subtitle="横にスクロールして過去へ移動し、調べたい月をドラッグすると下に週販が表示されます。",
+                badge="Interactive Brush",
+            ),
+            _body,
+        ],
+        gap=0.5,
+    )
+
     return (month_chart,)
 
 
@@ -443,26 +740,21 @@ def weekly_detail_heading(
     ma4_toggle,
     ma52_toggle,
     mo,
+    ui_section_header,
     weekly_window_label,
 ):
+    _controls_bar = mo.Html(
+        f'<div class="gd-toolbar-subtle">{annotation_level}{ma4_toggle}{ma13_toggle}{ma52_toggle}{dim_weekly_line}</div>'
+    )
     mo.vstack(
         [
-            mo.md(f"### 週間販売台数　{weekly_window_label}"),
-            mo.hstack(
-                [
-                    annotation_level,
-                    ma4_toggle,
-                    ma13_toggle,
-                    ma52_toggle,
-                    dim_weekly_line,
-                ],
-                wrap=True,
-                justify="start",
-                align="center",
-                gap=2,
-            ),
-        ]
+            ui_section_header("週間販売台数", badge=weekly_window_label),
+            _controls_bar,
+        ],
+        gap=0.5,
     )
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -666,10 +958,10 @@ def weekly_detail(
 def weekly_ma_guide(mo, view):
     mo.stop(view.value != "機種サマリー")
     _guide_body = mo.md("""
-    週間販売台数グラフの上部チェックボックスで **4週・13週・52週の移動平均線（破線の曲線）** を重ねて表示できます。実売（実線）と複数の移動平均線をあわせて見ると、一時的な盛り上がりか、ハード本来の勢いの変化かを切り分けて読み取れます。
+    週間販売台数グラフの上部チェックボックスで **4週・13週・52週の移動平均線（破線の曲線）** を重ねて表示できます。「実売線を薄くする」をオンにすると、移動平均線の推移と交差が見やすくなります。
 
-    #### 1. それぞれの線が表すもの
-    | 線 | 期間 | 読み取れること |
+    #### 1. それぞれの線の意味
+    | 線 | 集計期間 | 読み取れること |
     | :--- | :--- | :--- |
     | **実線（実売）** | 1週間 | その週の販売台数。大型ソフト発売・新型投入・年末商戦などの一時的なスパイクがそのまま出ます。 |
     | **4週移動平均（長破線）** | 約1か月（短期） | 単週のブレをならした**足元の勢い**。直近1か月で伸びているか・落ち着いてきたかが見えます。 |
@@ -691,21 +983,23 @@ def weekly_ma_guide(mo, view):
     """).text
 
     mo.Html(f"""
-    <details style="background: #f0f7f6; border: 1px solid #b7d6d1; border-left: 4px solid #20685f; border-radius: 8px; padding: 10px 14px; margin: 4px 0;">
-      <summary style="cursor: pointer; color: #155951; font-weight: 700; font-size: 0.95rem; user-select: none;">
-        📘 移動平均線と実売グラフの読み方（クリックして開く）
-      </summary>
-      <div style="margin-top: 10px; color: #1f2937;">
-        {_guide_body}
-      </div>
+    <details class="gd-guide">
+      <summary>📘 移動平均線と実売グラフの読み方（クリックして開く）</summary>
+      <div class="gd-guide-body">{_guide_body}</div>
     </details>
     """)
+
+    return
 
 
 @app.cell(hide_code=True)
 def weekly_machine_controls(mo, weekly_machine_toggles):
     mo.stop(weekly_machine_toggles is None)
-    weekly_machine_toggles.hstack(wrap=True, justify="start", gap=1)
+    mo.Html(
+        f'<div class="gd-toolbar-subtle">{weekly_machine_toggles.hstack(wrap=True, justify="start", gap=1.2)}</div>'
+    )
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -797,7 +1091,8 @@ def compare_year_mode(mo, view):
         inline=True,
         label="年度区分",
     )
-    compare_calendar_mode
+    mo.Html(f'<div class="gd-toolbar-subtle">{compare_calendar_mode}</div>')
+
     return (compare_calendar_mode,)
 
 
@@ -1256,7 +1551,7 @@ def comparison(
 
 
 @app.cell(hide_code=True)
-def lifecycle_controls(mo, pl, sales, view):
+def lifecycle_controls(mo, pl, sales, ui_section_header, view):
     mo.stop(view.value != "ライフサイクル/季節")
     _lc_options = dict(
         sales.select("full_name", "hw", "launch_date")
@@ -1276,10 +1571,16 @@ def lifecycle_controls(mo, pl, sales, view):
     )
     mo.vstack(
         [
-            mo.md("### ライフサイクル曲線（発売年目別の年間販売台数）"),
-            lifecycle_machines,
-        ]
+            ui_section_header(
+                "ライフサイクル曲線",
+                subtitle="発売年ごとの年間販売台数の推移を機種間で比較します。",
+                badge="Lifecycle",
+            ),
+            mo.Html(f'<div class="gd-toolbar-subtle">{lifecycle_machines}</div>'),
+        ],
+        gap=0.5,
     )
+
     return (lifecycle_machines,)
 
 
@@ -1329,7 +1630,7 @@ def lifecycle_chart(alt, g, history, lifecycle_machines, mo, pl, view):
 
 
 @app.cell(hide_code=True)
-def seasonality_controls(mo, sales, view):
+def seasonality_controls(mo, sales, ui_section_header, view):
     mo.stop(view.value != "ライフサイクル/季節")
     _hw_options = dict(
         sales.select("full_name", "hw", "launch_date")
@@ -1354,12 +1655,18 @@ def seasonality_controls(mo, sales, view):
     )
     mo.vstack(
         [
-            mo.md("### 季節性（年末商戦）分析"),
-            mo.hstack(
-                [seasonality_scope, heatmap_grain], wrap=True, justify="start", gap=2
+            ui_section_header(
+                "季節性（年末商戦）分析",
+                subtitle="月別・週別の販売集中度と年末商戦の季節パターンを可視化します。",
+                badge="Seasonality",
             ),
-        ]
+            mo.Html(
+                f'<div class="gd-toolbar-subtle">{seasonality_scope}{heatmap_grain}</div>'
+            ),
+        ],
+        gap=0.5,
     )
+
     return heatmap_grain, seasonality_scope
 
 
@@ -1569,21 +1876,25 @@ def cumulative_controls(
     cumulative_machines,
     cumulative_max_week,
     mo,
+    ui_section_header,
     view,
 ):
     mo.stop(view.value != "累計")
     mo.vstack(
         [
-            mo.md("### 発売からの累計販売台数"),
-            cumulative_machines,
-            mo.hstack(
-                [cumulative_max_week, annotation_level],
-                wrap=True,
-                justify="start",
-                gap=2,
+            ui_section_header(
+                "発売からの累計販売台数",
+                subtitle="複数機種の立ち上がりから長期推移までを同一の発売経過週軸で比較します。",
+                badge="Cumulative Curve",
             ),
-        ]
+            mo.Html(
+                f'<div class="gd-toolbar-subtle">{cumulative_machines}{cumulative_max_week}{annotation_level}</div>'
+            ),
+        ],
+        gap=0.5,
     )
+
+    return
 
 
 @app.cell(hide_code=True)
@@ -1760,7 +2071,7 @@ def cumulative_tables(cumulative_chart, cumulative_rows, mo, pl, view):
 
 
 @app.cell(hide_code=True)
-def milestone_controls(mo, view):
+def milestone_controls(mo, ui_section_header, view):
     mo.stop(view.value != "累計")
     milestone_scope = mo.ui.radio(
         ["選択中の機種", "全機種（2000年以降発売）"],
@@ -1779,18 +2090,18 @@ def milestone_controls(mo, view):
     )
     mo.vstack(
         [
-            mo.md("### マイルストーン到達スピード比較"),
-            mo.md(
-                "各累計台数に到達した発売からの週数と集計末日を比較します（基準週までの全期間・★は最速到達）。"
+            ui_section_header(
+                "マイルストーン到達スピード比較",
+                subtitle="各累計台数に到達した発売からの週数と集計末日を比較します（基準週までの全期間・★は最速到達）。",
+                badge="Milestones",
             ),
-            mo.hstack(
-                [milestone_scope, milestone_bar_target],
-                wrap=True,
-                justify="start",
-                gap=2,
+            mo.Html(
+                f'<div class="gd-toolbar-subtle">{milestone_scope}{milestone_bar_target}</div>'
             ),
-        ]
+        ],
+        gap=0.5,
     )
+
     return milestone_bar_target, milestone_scope
 
 
@@ -1925,7 +2236,7 @@ def milestone_matrix(
 
 
 @app.cell(hide_code=True)
-def sales_records_controls(mo, sales, view):
+def sales_records_controls(mo, sales, ui_section_header, view):
     mo.stop(view.value != "販売記録")
     _latest_rec = sales["report_date"].max()
     records_color_mode = mo.ui.radio(
@@ -1940,18 +2251,18 @@ def sales_records_controls(mo, sales, view):
     )
     mo.vstack(
         [
-            mo.md(f"### 歴代ハードの累計販売台数\n最新集計日　{_latest_rec:%Y/%m/%d}"),
-            mo.md(
-                "2000年1月1日より後に発売された機種が対象です。それ以前の機種は、累計販売記録が不完全なため除外しています。"
+            ui_section_header(
+                "歴代ハードの累計販売台数",
+                subtitle="2000年1月1日より後に発売された機種が対象です（それ以前の機種は累計販売記録が不完全なため除外）。",
+                badge=f"最新集計日 {_latest_rec:%Y/%m/%d}",
             ),
-            mo.hstack(
-                [records_color_mode, records_highlight_active],
-                wrap=True,
-                justify="start",
-                gap=2,
+            mo.Html(
+                f'<div class="gd-toolbar-subtle">{records_color_mode}{records_highlight_active}</div>'
             ),
-        ]
+        ],
+        gap=0.5,
     )
+
     return records_color_mode, records_highlight_active
 
 
@@ -2142,7 +2453,7 @@ def sales_records(
 
 
 @app.cell(hide_code=True)
-def maker_year_mode(mo, view):
+def maker_year_mode(mo, ui_section_header, view):
     mo.stop(view.value != "メーカーシェア")
     maker_calendar_mode = mo.ui.radio(
         ["暦年（1〜12月）", "会計年度（4〜3月）"],
@@ -2150,7 +2461,18 @@ def maker_year_mode(mo, view):
         inline=True,
         label="年度区分",
     )
-    maker_calendar_mode
+    mo.vstack(
+        [
+            ui_section_header(
+                "メーカー別ハードウェアシェア",
+                subtitle="プラットフォームホルダー別の販売台数・シェア推移を年次・週次で分析します。",
+                badge="Market Share",
+            ),
+            mo.Html(f'<div class="gd-toolbar-subtle">{maker_calendar_mode}</div>'),
+        ],
+        gap=0.5,
+    )
+
     return (maker_calendar_mode,)
 
 
@@ -2421,7 +2743,7 @@ def maker_share_charts(
 
 
 @app.cell(hide_code=True)
-def event_search_controls(mo, sales, view):
+def event_search_controls(mo, sales, ui_section_header, view):
     mo.stop(view.value != "イベント検索")
     event_query = mo.ui.text(
         value="",
@@ -2464,20 +2786,23 @@ def event_search_controls(mo, sales, view):
     )
     mo.vstack(
         [
-            mo.md("### イベント検索・ハード牽引効果分析"),
-            mo.md(
-                "大型ソフト発売・値下げ・新型投入などのイベントを検索し、チェックしたイベントの前後週販推移とリフト量（直前4週平均比）を比較します。"
+            ui_section_header(
+                "イベント検索・ハード牽引効果分析",
+                subtitle="大型ソフト発売・値下げ・新型投入などのイベントを検索し、前後週販推移とリフト量（直前4週平均比）を比較します。",
+                badge="Event Lift",
             ),
-            event_query,
-            event_hw_filter,
-            mo.hstack(
-                [event_annotation_level, event_window_weeks, event_ma_select],
-                wrap=True,
-                justify="start",
-                gap=2,
+            mo.Html(
+                f'<div class="gd-card"><div style="display:flex;flex-direction:column;gap:12px;">'
+                f'{event_query}'
+                f'{event_hw_filter}'
+                f'<div style="display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;">'
+                f'{event_annotation_level}{event_window_weeks}{event_ma_select}'
+                f'</div></div></div>'
             ),
-        ]
+        ],
+        gap=0.6,
     )
+
     return (
         event_annotation_level,
         event_hw_filter,
@@ -2588,6 +2913,9 @@ def event_lift_analysis(
     pl,
     sales,
     timedelta,
+    ui_kpi_card,
+    ui_kpi_grid,
+    ui_section_header,
     view,
 ):
     mo.stop(view.value != "イベント検索")
@@ -2727,42 +3055,43 @@ def event_lift_analysis(
             else ("decrease" if (_r0["_yoy_diff"] or 0) < 0 else None)
         )
         _kpi_blocks.append(
-            mo.hstack(
+            ui_kpi_grid(
                 [
-                    mo.stat(
+                    ui_kpi_card(
+                        "イベント週の週間販売台数",
                         f"{_r0['イベント週販売']:,} 台",
-                        label="イベント週の週間販売台数",
                         caption=f"{_r0['機種']}（{_r0['集計末日']:%Y/%m/%d}）",
-                        bordered=True,
+                        accent="indigo",
                     ),
-                    mo.stat(
+                    ui_kpi_card(
+                        "直前4週平均比（リフト倍率）",
                         _r0["リフト倍率"],
-                        label="直前4週平均比（リフト倍率）",
-                        caption=(
-                            f"リフト量 {_r0['リフト量']:+,} 台（直前4週平均 {_r0['直前4週平均']:,} 台）"
+                        delta=(
+                            f"{_r0['リフト量']:+,} 台"
                             if _r0["リフト量"] is not None
-                            and _r0["直前4週平均"] is not None
-                            else "直前4週データなし"
+                            else None
                         ),
                         direction=_dir_lift,
-                        bordered=True,
+                        caption=(
+                            f"直前4週平均 {_r0['直前4週平均']:,} 台"
+                            if _r0["直前4週平均"] is not None
+                            else "直前4週データなし"
+                        ),
+                        accent="cyan",
                     ),
-                    mo.stat(
+                    ui_kpi_card(
+                        "前週比（WoW）",
                         _r0["前週比"],
-                        label="前週比（WoW）",
                         direction=_dir_wow,
-                        bordered=True,
+                        accent="emerald",
                     ),
-                    mo.stat(
+                    ui_kpi_card(
+                        "前年同週比（YoY）",
                         _r0["前年同週比"],
-                        label="前年同週比（YoY）",
                         direction=_dir_yoy,
-                        bordered=True,
+                        accent="amber",
                     ),
-                ],
-                wrap=True,
-                justify="start",
-                gap=2,
+                ]
             )
         )
         if _r0["季節性注記"] != "—":
@@ -2894,7 +3223,7 @@ def event_lift_analysis(
 
     mo.vstack(
         [
-            mo.md("#### ハード牽引効果（リフト量・倍率）"),
+            ui_section_header("ハード牽引効果（リフト量・倍率）", badge="Impact Analysis"),
             *_kpi_blocks,
             _lift_table,
             _ev_chart,
