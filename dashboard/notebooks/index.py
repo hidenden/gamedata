@@ -31,7 +31,7 @@ async def _():
 
 
 @app.cell(hide_code=True)
-def _(mo):
+def _(g, mo):
     from html import escape as _escape
 
     def metric_card(value, label, caption="", direction=None, graphic=""):
@@ -57,13 +57,31 @@ def _(mo):
         )
         return f"""
         <svg class="gh-spark" viewBox="0 0 120 48" role="img" aria-label="直近{len(values)}週の販売台数">
-          <polygon points="0,48 {_points} 120,48" fill="#17bba6" opacity=".13"/>
-          <polyline points="{_points}" fill="none" stroke="#13b39f" stroke-width="2.5" stroke-linejoin="round"/>
+          <polygon points="0,48 {_points} 120,48"/>
+          <polyline points="{_points}" fill="none" stroke-width="2.5" stroke-linejoin="round"/>
         </svg>"""
+
+    CHART_ACCENT = "#159a8a"
+    CHART_RULE = "#7c8fa3"
+    _MAKER_COLOR_OVERRIDES = {
+        "SONY": "#3b66f5",
+        "Microsoft": "#1a9932",
+        "PC": "#6e7f91",
+    }
+
+    def maker_colors(makers):
+        return [
+            _MAKER_COLOR_OVERRIDES.get(
+                m,
+                "#7c8fa3" if c == "black" else c,
+            )
+            for m, c in zip(makers, g.get_maker_colors(makers), strict=True)
+        ]
 
     def sales_chart(chart, **options):
         _styled = (
-            chart.configure_view(stroke=None)
+            chart.properties(background="transparent")
+            .configure_view(stroke=None)
             .configure_axis(domain=False, tickSize=0, labelPadding=7, titlePadding=10,
                             gridColor="#8a9eb5", gridOpacity=0.22, labelFontSize=11)
             .configure_axisX(grid=False)
@@ -91,7 +109,15 @@ def _(mo):
       </svg>
     </div>
     """)
-    return metric_card, metric_grid, sales_chart, weekly_sparkline
+    return (
+        CHART_ACCENT,
+        CHART_RULE,
+        maker_colors,
+        metric_card,
+        metric_grid,
+        sales_chart,
+        weekly_sparkline,
+    )
 
 
 @app.cell(hide_code=True)
@@ -780,11 +806,11 @@ def weekly_ma_guide(mo, view):
     """).text
 
     mo.Html(f"""
-    <details style="background: #f0f7f6; border: 1px solid #b7d6d1; border-left: 4px solid #20685f; border-radius: 8px; padding: 10px 14px; margin: 4px 0;">
-      <summary style="cursor: pointer; color: #155951; font-weight: 700; font-size: 0.95rem; user-select: none;">
+    <details class="gh-guide">
+      <summary>
         📘 移動平均線と実売グラフの読み方（クリックして開く）
       </summary>
-      <div style="margin-top: 10px; color: #1f2937;">
+      <div class="gh-guide-body">
         {_guide_body}
       </div>
     </details>
@@ -892,6 +918,7 @@ def compare_year_mode(mo, view):
 
 @app.cell(hide_code=True)
 def compare_controls(
+    CHART_ACCENT,
     alt,
     compare_calendar_mode,
     machine_history,
@@ -942,7 +969,8 @@ def compare_controls(
                 "yearly_units:Q",
                 title="年度販売台数（台）" if _is_fy else "年間販売台数（台）",
             ),
-            color=alt.condition(_pick, alt.value("#20685f"), alt.value("#b7cfc9")),
+            color=alt.value(CHART_ACCENT),
+            opacity=alt.condition(_pick, alt.value(1.0), alt.value(0.32)),
             tooltip=[
                 alt.Tooltip("period_label:O", title=_period_title),
                 alt.Tooltip(
@@ -984,6 +1012,7 @@ def compare_annotation_control(compare_annotation_level, mo, view):
 
 @app.cell(hide_code=True)
 def comparison(
+    CHART_ACCENT,
     alt,
     annotations,
     compare_annotation_level,
@@ -1181,7 +1210,7 @@ def comparison(
     else:
         _chart = (
             alt.Chart(_data)
-            .mark_bar(color="#20685f")
+            .mark_bar(color=CHART_ACCENT)
             .encode(
                 x=alt.X(
                     "period_label:O",
@@ -1465,6 +1494,7 @@ def seasonality_controls(mo, sales, view):
 
 @app.cell(hide_code=True)
 def seasonality_lifecycle(
+    CHART_ACCENT,
     alt,
     heatmap_grain,
     history,
@@ -1552,7 +1582,7 @@ def seasonality_lifecycle(
     )
     _conc_chart = sales_chart(
         alt.Chart(_ye_conc)
-        .mark_line(point=True, color="#20685f")
+        .mark_line(point=True, color=CHART_ACCENT)
         .encode(
             x=alt.X("year:O", title="年", axis=alt.Axis(labelAngle=-45)),
             y=alt.Y(
@@ -1689,6 +1719,7 @@ def cumulative_controls(
 
 @app.cell(hide_code=True)
 def cumulative_plot(
+    CHART_RULE,
     alt,
     annotations,
     cumulative_annotation_level,
@@ -1769,8 +1800,8 @@ def cumulative_plot(
         .encode(color=_color)
     )
     _guides = alt.Chart(_data).transform_filter(_pick)
-    _vertical = _guides.mark_rule(strokeDash=[4, 3]).encode(x=_x)
-    _horizontal = _guides.mark_rule(strokeDash=[4, 3]).encode(y=_y)
+    _vertical = _guides.mark_rule(strokeDash=[4, 3], color=CHART_RULE).encode(x=_x)
+    _horizontal = _guides.mark_rule(strokeDash=[4, 3], color=CHART_RULE).encode(y=_y)
     _labels = (
         _base.transform_filter(alt.datum.note != None)
         .mark_text(
@@ -1963,7 +1994,7 @@ def milestone_matrix(
 
     def _style_fastest(_row, column, value):
         if column != "機種" and isinstance(value, str) and value.startswith("★ "):
-            return {"backgroundColor": "rgba(32, 104, 95, 0.16)", "fontWeight": "bold"}
+            return {"backgroundColor": "var(--gh-table-highlight)", "fontWeight": "bold"}
         return {}
 
     _matrix_table = mo.ui.table(
@@ -2011,7 +2042,7 @@ def milestone_matrix(
                 alt.Tooltip("report_date:T", title="到達集計末日", format="%Y/%m/%d"),
             ],
         )
-        _texts = _base.mark_text(align="left", dx=4, fontSize=11).encode(
+        _texts = _base.mark_text(style="guide-label", align="left", dx=4, fontSize=11).encode(
             text=alt.Text("index_week:Q", format=","),
         )
         _bar_panel = sales_chart(
@@ -2062,6 +2093,7 @@ def sales_records_controls(mo, sales, view):
 def sales_records(
     alt,
     g,
+    maker_colors,
     mo,
     pl,
     records_color_mode,
@@ -2101,7 +2133,7 @@ def sales_records(
         else alt.Color(
             "maker_name:N",
             title="メーカー",
-            scale=alt.Scale(domain=_makers, range=g.get_maker_colors(_makers)),
+            scale=alt.Scale(domain=_makers, range=maker_colors(_makers)),
             legend=alt.Legend(orient="bottom"),
         )
     )
@@ -2128,7 +2160,7 @@ def sales_records(
             alt.Tooltip("status:N", title="区分"),
         ],
     )
-    _bar_labels = _base_bar.mark_text(align="left", dx=4, fontSize=11).encode(
+    _bar_labels = _base_bar.mark_text(style="guide-label", align="left", dx=4, fontSize=11).encode(
         text=alt.Text("total:Q", format=","),
         opacity=_opacity_enc,
     )
@@ -2196,7 +2228,7 @@ def sales_records(
             width = max(0, value / maximum * 100)
             return {
                 "backgroundImage": (
-                    f"linear-gradient(to right, rgba(32, 104, 95, 0.24) {width:.2f}%, "
+                    f"linear-gradient(to right, var(--gh-table-bar) {width:.2f}%, "
                     f"transparent {width:.2f}%)"
                 ),
             }
@@ -2260,9 +2292,11 @@ def maker_year_mode(mo, view):
 
 @app.cell(hide_code=True)
 def maker_share_control(
+    CHART_RULE,
     alt,
     g,
     maker_calendar_mode,
+    maker_colors,
     mo,
     pl,
     sales,
@@ -2328,7 +2362,7 @@ def maker_share_control(
             color=alt.Color(
                 "maker_name:N",
                 title="メーカー",
-                scale=alt.Scale(domain=_makers, range=g.get_maker_colors(_makers)),
+                scale=alt.Scale(domain=_makers, range=maker_colors(_makers)),
                 legend=alt.Legend(orient="bottom"),
             ),
         )
@@ -2336,7 +2370,7 @@ def maker_share_control(
     _guide = (
         alt.Chart()
         .transform_filter(_pick)
-        .mark_rule(color="#343a46", strokeWidth=2)
+        .mark_rule(color=CHART_RULE, strokeWidth=2)
         .encode(x=_x)
     )
     _click_zones = (
@@ -2376,6 +2410,7 @@ def maker_share_charts(
     default_maker_year,
     g,
     maker_calendar_mode,
+    maker_colors,
     maker_timeline,
     maker_yearly_sales,
     mo,
@@ -2415,7 +2450,7 @@ def maker_share_charts(
                 sort=_labels,
                 scale=alt.Scale(
                     domain=_labels,
-                    range=g.get_maker_colors(_data["maker_name"].to_list()),
+                    range=maker_colors(_data["maker_name"].to_list()),
                 ),
                 legend=alt.Legend(labelLimit=220),
             ),
@@ -2684,6 +2719,7 @@ def event_search_results(
 
 @app.cell(hide_code=True)
 def event_lift_analysis(
+    CHART_RULE,
     alt,
     annotations,
     event_annotation_level,
@@ -2935,7 +2971,7 @@ def event_lift_analysis(
 
     _zero_rule = (
         alt.Chart(pl.DataFrame({"rel_week": [0]}))
-        .mark_rule(strokeDash=[4, 4], color="#555555", strokeWidth=1.5)
+        .mark_rule(strokeDash=[4, 4], color=CHART_RULE, strokeWidth=1.5)
         .encode(x="rel_week:Q")
     )
 

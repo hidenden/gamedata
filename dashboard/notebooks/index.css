@@ -1,3 +1,55 @@
+:root {
+  --gh-accent: #13b39f;
+  --gh-hero-border: transparent;
+  --gh-card-bg: transparent;
+  --gh-card-border: #8196ae45;
+  --gh-card-shadow: 0 4px 14px #122d4c09;
+  --gh-card-featured-bg: linear-gradient(115deg, #13bea517, #13bea505);
+  --gh-card-featured-border: #13bea566;
+  --gh-inc-bg: #d9f7ee;
+  --gh-inc-fg: #006452;
+  --gh-dec-bg: #ffebed;
+  --gh-dec-fg: #aa2846;
+  --gh-spark-fill: #17bba6;
+  --gh-spark-fill-opacity: .13;
+  --gh-spark-stroke: #13b39f;
+  --gh-thead-bg: #708aaa15;
+  --gh-row-hover-bg: #13bea510;
+  --gh-table-highlight: rgba(32, 104, 95, 0.16);
+  --gh-table-bar: rgba(32, 104, 95, 0.24);
+  --gh-guide-bg: #f0f7f6;
+  --gh-guide-border: #b7d6d1;
+  --gh-guide-accent: #20685f;
+  --gh-guide-summary-fg: #155951;
+  --gh-guide-body-fg: #1f2937;
+}
+
+:root:has(body.dark), .dark {
+  --gh-accent: #2dd4bf;
+  --gh-hero-border: rgba(114, 240, 213, 0.18);
+  --gh-card-bg: rgba(255, 255, 255, 0.03);
+  --gh-card-border: rgba(148, 163, 184, 0.22);
+  --gh-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+  --gh-card-featured-bg: linear-gradient(115deg, rgba(23, 187, 166, 0.2), rgba(23, 187, 166, 0.05));
+  --gh-card-featured-border: rgba(45, 212, 191, 0.45);
+  --gh-inc-bg: rgba(19, 190, 165, 0.18);
+  --gh-inc-fg: #5eead4;
+  --gh-dec-bg: rgba(244, 63, 94, 0.2);
+  --gh-dec-fg: #fda4af;
+  --gh-spark-fill: #2dd4bf;
+  --gh-spark-fill-opacity: .18;
+  --gh-spark-stroke: #2dd4bf;
+  --gh-thead-bg: rgba(148, 163, 184, 0.12);
+  --gh-row-hover-bg: rgba(45, 212, 191, 0.12);
+  --gh-table-highlight: rgba(45, 212, 191, 0.22);
+  --gh-table-bar: rgba(45, 212, 191, 0.3);
+  --gh-guide-bg: rgba(20, 44, 42, 0.72);
+  --gh-guide-border: rgba(45, 212, 191, 0.28);
+  --gh-guide-accent: #2dd4bf;
+  --gh-guide-summary-fg: #5eead4;
+  --gh-guide-body-fg: var(--foreground, #eceeed);
+}
+
 .gh-hero, .gh-grid, .gh-nav {
   font-family: system-ui, "Hiragino Sans", sans-serif;
 }
@@ -6,6 +58,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  border: 1px solid var(--gh-hero-border);
   border-radius: 16px;
   background: linear-gradient(112deg, #101d35 35%, #14375a 78%, #115467);
   padding: 22px clamp(18px, 3vw, 40px);
@@ -74,16 +127,17 @@
 
 .gh-card {
   position: relative;
-  border: 1px solid #8196ae45;
+  background: var(--gh-card-bg);
+  border: 1px solid var(--gh-card-border);
   border-radius: 14px;
   padding: 18px 20px;
-  box-shadow: 0 4px 14px #122d4c09;
+  box-shadow: var(--gh-card-shadow);
   container-type: inline-size;
 }
 
 .gh-card:first-child {
-  background: linear-gradient(115deg, #13bea517, #13bea505);
-  border-color: #13bea566;
+  background: var(--gh-card-featured-bg);
+  border-color: var(--gh-card-featured-border);
 }
 
 .gh-label, .gh-caption {
@@ -111,13 +165,13 @@
   border-radius: 6px;
   opacity: 1;
   font-size: 12px;
-  background: #d9f7ee;
-  color: #006452;
+  background: var(--gh-inc-bg);
+  color: var(--gh-inc-fg);
 }
 
 .gh-card .decrease {
-  background: #ffebed;
-  color: #aa2846;
+  background: var(--gh-dec-bg);
+  color: var(--gh-dec-fg);
 }
 
 .gh-spark {
@@ -126,6 +180,15 @@
   right: 18px;
   width: 35%;
   max-width: 150px;
+}
+
+.gh-spark polygon {
+  fill: var(--gh-spark-fill);
+  opacity: var(--gh-spark-fill-opacity);
+}
+
+.gh-spark polyline {
+  stroke: var(--gh-spark-stroke);
 }
 
 @container (width < 200px) {
@@ -147,15 +210,37 @@
 }
 
 .gh-detail table thead {
-  background-color: #708aaa15;
+  background-color: var(--gh-thead-bg);
 }
 
 .gh-detail table tbody tr:hover {
-  background-color: #13bea510;
+  background-color: var(--gh-row-hover-bg);
+}
+
+.gh-guide {
+  background: var(--gh-guide-bg);
+  border: 1px solid var(--gh-guide-border);
+  border-left: 4px solid var(--gh-guide-accent);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 4px 0;
+}
+
+.gh-guide > summary {
+  cursor: pointer;
+  color: var(--gh-guide-summary-fg);
+  font-weight: 700;
+  font-size: 0.95rem;
+  user-select: none;
+}
+
+.gh-guide-body {
+  margin-top: 10px;
+  color: var(--gh-guide-body-fg);
 }
 
 body:has(.gh-hero) .marimo h3, .gh-detail h3, .gh-section h3 {
-  border-left: 4px solid #13b39f;
+  border-left: 4px solid var(--gh-accent);
   padding-left: 11px;
   font-size: 18px;
   line-height: 1.35;
