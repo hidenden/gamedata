@@ -1,7 +1,7 @@
 import marimo
 
 __generated_with = "0.26.1"
-app = marimo.App(width="full", app_title="ゲーム機販売ダッシュボード")
+app = marimo.App(width="full", app_title="ゲーム機販売ダッシュボード", css_file="index.css")
 
 
 @app.cell
@@ -73,54 +73,6 @@ def _(mo):
         return mo.ui.altair_chart(_styled, **options)
 
     mo.Html("""
-    <style>
-    .gh-hero,.gh-grid,.gh-nav {font-family:system-ui,"Hiragino Sans",sans-serif}
-    .gh-hero {
-      position:relative; isolation:isolate; overflow:hidden; border-radius:16px;
-      background:linear-gradient(112deg,#101d35 35%,#14375a 78%,#115467);
-      padding:22px clamp(18px,3vw,40px); color:white;
-    }
-    .gh-hero:before {
-      content:""; position:absolute; inset:0; z-index:-1;
-      background:radial-gradient(#88fff854 1px,transparent 1px) 0 0/13px 13px;
-      mask-image:linear-gradient(100deg,transparent 35%,black);
-    }
-    .gh-hero h1 {font-size:clamp(21px,2.2vw,32px); line-height:1.35; font-weight:750;
-      letter-spacing:.045em; color:white; margin:6px 0 0; border:0; padding:0}
-    .gh-hero span {font:700 11px ui-monospace,monospace; letter-spacing:.16em; color:#72f0d5}
-    .gh-hero svg {position:absolute; right:12%; top:0; width:32%; height:100%; z-index:-1}
-    .gh-nav {overflow-x:auto; zoom:.92}
-    .gh-grid:has(>:nth-child(5)) {
-      grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
-    .gh-grid:has(>:nth-child(5)) .gh-card {padding:16px 12px}
-    .gh-grid:has(>:nth-child(5)) .gh-value {font-size:clamp(19px,14cqw,30px)}
-    .gh-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));
-      gap:14px; font-variant-numeric:tabular-nums; margin-bottom:10px}
-    .gh-card {position:relative; border:1px solid #8196ae45; border-radius:14px;
-      padding:18px 20px; box-shadow:0 4px 14px #122d4c09; container-type:inline-size}
-    .gh-card:first-child {background:linear-gradient(115deg,#13bea517,#13bea505); border-color:#13bea566}
-    .gh-label,.gh-caption {font-size:13px; font-weight:550; opacity:.8}
-    .gh-value {font-size:clamp(24px,10cqw,36px); line-height:1.35; margin:6px 0;
-      font-weight:730; letter-spacing:-.035em}
-    .gh-value small {font-size:14px; letter-spacing:0}
-    .gh-card .increase,.gh-card .decrease {display:inline-block; padding:3px 8px;
-      border-radius:6px; opacity:1; font-size:12px; background:#d9f7ee; color:#006452}
-    .gh-card .decrease {background:#ffebed; color:#aa2846}
-    .gh-spark {position:absolute; top:20px; right:18px; width:35%; max-width:150px}
-    @container (width < 200px) {.gh-spark {display:none}}
-    .gh-share {display:flex; overflow:hidden; height:6px; border-radius:5px; margin-top:10px}
-    .gh-detail {font-variant-numeric:tabular-nums}
-    .gh-detail table thead {background-color:#708aaa15}
-    .gh-detail table tbody tr:hover {background-color:#13bea510}
-    body:has(.gh-hero) .marimo h3, .gh-detail h3, .gh-section h3 {
-      border-left:4px solid #13b39f; padding-left:11px; font-size:18px;
-      line-height:1.35; margin:12px 0 6px; font-weight:700}
-    @media(max-width:600px) {
-      .gh-hero svg {right:0; width:25%}
-      .gh-hero span {font-size:9px; letter-spacing:.08em}
-
-    }
-    </style>
     <div class="gh-hero">
       <span>JAPAN &nbsp;/&nbsp; HARDWARE SALES &nbsp; · &nbsp; V2.0</span>
       <h1>国内ゲーム機販売</h1>
