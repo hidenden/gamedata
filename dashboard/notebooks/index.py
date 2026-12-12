@@ -74,7 +74,7 @@ def _(mo):
 
     mo.Html("""
     <div class="gh-hero">
-      <span>JAPAN &nbsp;/&nbsp; HARDWARE SALES &nbsp; · &nbsp; V2.0</span>
+      <span>JAPAN &nbsp;/&nbsp; HARDWARE SALES &nbsp; · &nbsp; V3.0</span>
       <h1>国内ゲーム機販売</h1>
       <svg viewBox="0 0 300 110" aria-hidden="true">
         <g fill="none" stroke="#68e4df" opacity=".25">
