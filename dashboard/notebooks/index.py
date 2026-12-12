@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.26.0"
+__generated_with = "0.26.1"
 app = marimo.App(width="full", app_title="ゲーム機販売ダッシュボード")
 
 
@@ -1770,12 +1770,8 @@ def milestone_controls(mo, view):
     )
     milestone_bar_target = mo.ui.dropdown(
         {
-            "100万台": 1_000_000,
-            "300万台": 3_000_000,
-            "500万台": 5_000_000,
-            "1,000万台": 10_000_000,
-            "2,000万台": 20_000_000,
-            "3,000万台": 30_000_000,
+            f"{millions * 100:,}万台": millions * 1_000_000
+            for millions in (*range(1, 11), 15, 20, 25, 30)
         },
         value="500万台",
         allow_select_none=False,
@@ -1878,7 +1874,7 @@ def milestone_matrix(
 
     # 選択マイルストーンの横棒グラフ（到達週数が短い＝速い順）
     _target_th = milestone_bar_target.value
-    _target_label = next(_lbl for _lbl, _th in _milestones if _th == _target_th)
+    _target_label = milestone_bar_target.selected_key
     _bar_rows = (
         _src.filter(pl.col("sum_units") >= _target_th)
         .sort(["index_week", "report_date"])
@@ -1925,7 +1921,7 @@ def milestone_matrix(
             legend_selection=False,
         )
 
-    mo.vstack([_matrix_table, _bar_panel])
+    mo.vstack([_bar_panel, _matrix_table])
 
 
 @app.cell(hide_code=True)
