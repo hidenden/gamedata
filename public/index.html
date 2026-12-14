@@ -6,33 +6,47 @@
 
     <style>
       :root{
-        /* GitHub(Primer)寄り */
+        color-scheme: light dark;
+        --font-sans: system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", "Helvetica Neue",
+          "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Hiragino Kaku Gothic Pro",
+          "Yu Gothic", "YuGothic", "Meiryo",
+          "Noto Sans JP", "Noto Sans CJK JP", "Roboto", "Arial",
+          sans-serif;
+
+        /* index.css / custom.css と統一したティール＆スレート基調 */
         --bg: #ffffff;
         --fg: #1f2328;
         --muted: #656d76;
 
+        --accent: #13b39f;
+        --hero-border: transparent;
         --card: #ffffff;
-        --card-border: #d0d7de;
+        --card-border: #8196ae45;
+        --card-shadow: 0 4px 14px #122d4c09;
 
-        --hover: #f6f8fa;
-        --focus: #0969da;
-
-        --link: #0969da;
+        --hover: #13bea510;
+        --focus: #13b39f;
+        --link: #155951;
+        --link-hover: #0e7c6d;
       }
 
       @media (prefers-color-scheme: dark){
         :root{
-          --bg: #0d1117;
-          --fg: #e6edf3;
-          --muted: #8b949e;
+          --bg: #0f1419;
+          --fg: #eceeed;
+          --muted: #94a3b8;
 
-          --card: #0d1117;
-          --card-border: #30363d;
+          --accent: #2dd4bf;
+          --hero-border: rgba(114, 240, 213, 0.18);
+          --card: rgba(255, 255, 255, 0.03);
+          --card-border: rgba(148, 163, 184, 0.22);
+          --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
 
-          --hover: #161b22;
-          --focus: #2f81f7;
-
-          --link: #2f81f7;
+          --hover: rgba(45, 212, 191, 0.12);
+          --focus: #2dd4bf;
+          --link: #5eead4;
+          --link-hover: #2dd4bf;
         }
       }
 
@@ -40,39 +54,63 @@
         background: var(--bg);
         color: var(--fg);
         margin: 0;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-        line-height: 1.5;
+        font-family: var(--font-sans);
+        line-height: 1.55;
       }
 
       header, main{
-        max-width: 920px; /* GitHubに近い横幅感 */
+        max-width: 920px;
         margin: 0 auto;
         padding: 16px;
       }
 
-      h1.title{
-        text-align: center;
-        font-weight: 600;
-        font-size: clamp(1.2rem, 3.2vw, 1.75rem);
-        margin: 12px 0 18px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+      header{
+        padding-bottom: 4px;
       }
 
-      /* 年セクション */
+      /* ヒーロータイトル（index.css の .gh-hero と統一） */
+      h1.title{
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        border: 1px solid var(--hero-border);
+        border-radius: 16px;
+        background: linear-gradient(112deg, #101d35 35%, #14375a 78%, #115467);
+        padding: 22px clamp(18px, 3vw, 36px);
+        margin: 8px 0 4px;
+        color: #ffffff;
+        font-size: clamp(20px, 2.2vw, 30px);
+        line-height: 1.35;
+        font-weight: 750;
+        letter-spacing: 0.045em;
+        box-shadow: var(--card-shadow);
+      }
+
+      h1.title::before{
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: radial-gradient(#88fff854 1px, transparent 1px) 0 0 / 13px 13px;
+        mask-image: linear-gradient(100deg, transparent 35%, black);
+      }
+
+      /* 年セクション（index.css の .gh-card と統一） */
       .year-section{
         background: var(--card);
         border: 1px solid var(--card-border);
-        border-radius: 6px;              /* GitHubの角丸感 */
-        padding: 10px 12px;
-        margin: 12px 0;
+        border-radius: 14px;
+        padding: 14px 18px;
+        margin: 14px 0;
+        box-shadow: var(--card-shadow);
       }
 
       .year-section h2{
         margin: 0;
-        font-size: 1.05rem;
-        font-weight: 600;
+        font-size: 1.12rem;
+        font-weight: 700;
+        border-left: 4px solid var(--accent);
+        padding-left: 10px;
       }
 
       /* 年ボタン（定義を1つに統合） */
@@ -81,16 +119,15 @@
         cursor: pointer;
         display: inline-flex;
         align-items: center;
-        gap: 0.4rem;
-
-        padding: 6px 4px;
+        gap: 0.45rem;
+        padding: 4px 4px;
         color: var(--fg);
-
-        /* GitHub風: 通常は下線なし、hoverで下線 */
+        font-variant-numeric: tabular-nums;
         text-decoration: none;
       }
 
       .year-toggle:hover{
+        color: var(--link);
         text-decoration: underline;
         text-underline-offset: 0.18em;
         text-decoration-thickness: 2px;
@@ -105,7 +142,7 @@
       .year-toggle::before{
         content: "▾"; /* 展開中 */
         width: 1em;
-        opacity: 0.9;
+        color: var(--accent);
       }
 
       .year-toggle[aria-expanded="false"]{
@@ -113,43 +150,48 @@
       }
       .year-toggle[aria-expanded="false"]::before{
         content: "▸";
-        opacity: 0.8;
+        opacity: 0.85;
       }
 
       /* 折りたたみ時だけ件数表示 */
       .year-toggle[aria-expanded="false"]::after{
         content: " (" attr(data-count) ")";
         color: var(--muted);
-        font-size: 0.95em;
+        font-size: 0.9em;
+        font-weight: 500;
       }
 
       /* リンクリスト */
       .report-list{
         list-style: none;
-        padding-left: 0;
-        margin: 2px 0 0;               /* 10px → 6px（上の余白を縮小） */
+        padding: 8px 0 0;
+        margin: 10px 0 0;
         border-top: 1px solid var(--card-border);
+        font-variant-numeric: tabular-nums;
       }
 
       .report-list a{
         display: block;
-        padding: 2px 8px;              /* 8px 8px → 6px 8px（行の高さを縮小） */
+        padding: 5px 10px;
         color: var(--link);
         text-decoration: none;
-        border-radius: 6px;
+        border-radius: 8px;
+        transition: background-color 0.12s ease;
       }
 
       .report-list a:hover{
         background: var(--hover);
+        color: var(--link-hover);
         text-decoration: underline;
         text-underline-offset: 0.18em;
+        text-decoration-thickness: 2px;
       }
 
       .report-list a:focus-visible{
         outline: 2px solid var(--focus);
         outline-offset: 2px;
       }
-    
+
       li {
         white-space: nowrap;
         overflow: hidden;
@@ -157,6 +199,22 @@
       }
 
       hr{ display:none; }
+
+      @media (max-width: 600px){
+        header, main{
+          padding: 12px;
+        }
+
+        h1.title{
+          border-radius: 12px;
+          padding: 16px 18px;
+        }
+
+        .year-section{
+          border-radius: 12px;
+          padding: 12px 14px;
+        }
+      }
     </style>
 </head>
 
