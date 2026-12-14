@@ -1495,6 +1495,7 @@ def seasonality_controls(mo, sales, view):
 @app.cell(hide_code=True)
 def seasonality_lifecycle(
     CHART_ACCENT,
+    CHART_RULE,
     alt,
     heatmap_grain,
     history,
@@ -1549,9 +1550,9 @@ def seasonality_lifecycle(
         .mark_rect()
         .encode(
             x=_hm_x,
-            y=alt.Y("year:O", title="年", sort="descending"),
+            y=alt.Y("year:O", title="年", sort="ascending"),
             color=alt.Color(
-                "units:Q", title="販売台数（台）", scale=alt.Scale(scheme="tealblues")
+                "units:Q", title="販売台数（台）", scale=alt.Scale(scheme="inferno", type="log")
             ),
             tooltip=[
                 alt.Tooltip("year:O", title="年"),
@@ -1580,7 +1581,22 @@ def seasonality_lifecycle(
         .with_columns(nov_dec_share=pl.col("nov_dec_units") / pl.col("annual_units"))
         .sort("year")
     )
-    _conc_chart = sales_chart(
+    _market_ye_conc = (
+        history.filter(pl.col("year") >= 2000)
+        .group_by("year")
+        .agg(
+            annual_units=pl.col("units").sum(),
+            nov_dec_units=pl.col("units").filter(pl.col("month").is_in([11, 12])).sum(),
+        )
+        .filter(pl.col("annual_units") > 0)
+        .with_columns(nov_dec_share=pl.col("nov_dec_units") / pl.col("annual_units"))
+    )
+    _market_avg_share = (
+        float(_market_ye_conc["nov_dec_share"].mean())
+        if not _market_ye_conc.is_empty()
+        else None
+    )
+    _conc_line = (
         alt.Chart(_ye_conc)
         .mark_line(point=True, color=CHART_ACCENT)
         .encode(
@@ -1598,7 +1614,38 @@ def seasonality_lifecycle(
                 alt.Tooltip("annual_units:Q", title="年間販売台数", format=","),
             ],
         )
-        .properties(
+    )
+    _conc_layers = [_conc_line]
+    if _market_avg_share is not None:
+        _avg_label_text = f"市場全体平均（2000年以降）: {_market_avg_share:.1%}"
+        _avg_df = pl.DataFrame(
+            {"avg_share": [_market_avg_share], "label": [_avg_label_text]}
+        )
+        _conc_layers.append(
+            alt.Chart(_avg_df)
+            .mark_rule(strokeDash=[4, 4], color=CHART_RULE, strokeWidth=1.5)
+            .encode(
+                y=alt.Y("avg_share:Q"),
+                tooltip=[alt.Tooltip("label:N", title="基準線")],
+            )
+        )
+        _conc_layers.append(
+            alt.Chart(_avg_df)
+            .mark_text(
+                align="left",
+                baseline="bottom",
+                dy=-4,
+                fontSize=11,
+                color=CHART_RULE,
+            )
+            .encode(
+                x=alt.value(4),
+                y=alt.Y("avg_share:Q"),
+                text="label:N",
+            )
+        )
+    _conc_chart = sales_chart(
+        alt.layer(*_conc_layers).properties(
             width="container",
             height=240,
             title=f"年間販売に占める11〜12月の構成比推移（{_scope_label}）",
