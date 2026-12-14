@@ -33,6 +33,8 @@ def main() -> None:
                     sys.executable, "-m", "marimo", "export", "html-wasm", str(notebook),
                     "--mode", "run", "--single-file", "--no-execute", "-o", str(target),
                 ],
+                # html-wasm は相対指定の Custom CSS を作業ディレクトリから読む。
+                cwd=notebook.parent,
                 check=True,
             )
         for html in stage.rglob("*.html"):

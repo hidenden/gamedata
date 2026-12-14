@@ -1,7 +1,7 @@
 import marimo
 
-__generated_with = "0.26.0"
-app = marimo.App(width="full", app_title="ゲーム機販売ダッシュボード")
+__generated_with = "0.26.1"
+app = marimo.App(width="full", app_title="ゲーム機販売ダッシュボード", css_file="index.css")
 
 
 @app.cell
@@ -31,11 +31,93 @@ async def _():
 
 
 @app.cell(hide_code=True)
-def _(mo):
-    mo.md("""
-    # 国内ゲーム機販売
-    version 2.0
+def _(g, mo):
+    from html import escape as _escape
+
+    def metric_card(value, label, caption="", direction=None, graphic=""):
+        _number, _, _unit = str(value).partition(" ")
+        return f"""
+        <div class="gh-card">
+          <div class="gh-label">{_escape(label)}</div>
+          <div class="gh-value">{_escape(_number)} <small>{_escape(_unit)}</small></div>
+          <div class="gh-caption {direction or ''}">{_escape(caption)}</div>
+          {graphic}
+        </div>"""
+
+    def metric_grid(cards):
+        return mo.Html('<div class="gh-grid">' + "".join(cards) + "</div>")
+
+    def weekly_sparkline(values):
+        if len(values) < 2:
+            return ""
+        _peak = max(values) or 1
+        _points = " ".join(
+            f"{i * 120 / (len(values)-1):.1f},{44 - 40*v/_peak:.1f}"
+            for i, v in enumerate(values)
+        )
+        return f"""
+        <svg class="gh-spark" viewBox="0 0 120 48" role="img" aria-label="直近{len(values)}週の販売台数">
+          <polygon points="0,48 {_points} 120,48"/>
+          <polyline points="{_points}" fill="none" stroke-width="2.5" stroke-linejoin="round"/>
+        </svg>"""
+
+    CHART_ACCENT = "#159a8a"
+    CHART_RULE = "#7c8fa3"
+    _MAKER_COLOR_OVERRIDES = {
+        "SONY": "#3b66f5",
+        "Microsoft": "#1a9932",
+        "PC": "#6e7f91",
+    }
+
+    def maker_colors(makers):
+        return [
+            _MAKER_COLOR_OVERRIDES.get(
+                m,
+                "#7c8fa3" if c == "black" else c,
+            )
+            for m, c in zip(makers, g.get_maker_colors(makers), strict=True)
+        ]
+
+    def sales_chart(chart, **options):
+        _styled = (
+            chart.properties(background="transparent")
+            .configure_view(stroke=None)
+            .configure_axis(domain=False, tickSize=0, labelPadding=7, titlePadding=10,
+                            gridColor="#8a9eb5", gridOpacity=0.22, labelFontSize=11)
+            .configure_axisX(grid=False)
+            .configure_legend(symbolType="circle", labelFontSize=11, rowPadding=4)
+            .configure_title(anchor="start", fontSize=15, offset=14)
+        )
+        return mo.ui.altair_chart(_styled, **options)
+
+    mo.Html("""
+    <div class="gh-hero">
+      <span>JAPAN &nbsp;/&nbsp; HARDWARE SALES &nbsp; · &nbsp; V3.0</span>
+      <h1>国内ゲーム機販売</h1>
+      <svg viewBox="0 0 300 110" aria-hidden="true">
+        <g fill="none" stroke="#68e4df" opacity=".25">
+          <path d="M0 80H60L110 30H300 M30 92H72L122 42H300 M90 95L130 55H300"/>
+          <circle cx="30" cy="92" r="3"/><circle cx="90" cy="95" r="3"/>
+        </g>
+        <g transform="translate(153 24) rotate(-10 60 30)">
+          <path d="M31 6H89Q107 6 111 24L119 56Q123 78 105 70L84 53H36L15 70Q-3 78 1 56L9 24Q13 6 31 6Z"
+            fill="#10233d" stroke="#74efda" stroke-width="3"/>
+          <path d="M20 30H42M31 19V41" stroke="#74efda" stroke-width="7"/>
+          <circle cx="82" cy="35" r="5" fill="#93adff"/><circle cx="96" cy="23" r="5" fill="#74efda"/>
+          <path d="M53 40H65" stroke="#819dbb" stroke-width="3"/>
+        </g>
+      </svg>
+    </div>
     """)
+    return (
+        CHART_ACCENT,
+        CHART_RULE,
+        maker_colors,
+        metric_card,
+        metric_grid,
+        sales_chart,
+        weekly_sparkline,
+    )
 
 
 @app.cell(hide_code=True)
@@ -61,21 +143,18 @@ def _(mo, sales):
         allow_select_none=False,
         label="基準週（集計末日）",
     )
-    view = mo.ui.radio(
-        [
-            "市場の振り返り",
-            "機種サマリー",
-            "年別比較",
-            "ライフサイクル/季節",
-            "累計",
-            "販売記録",
-            "メーカーシェア",
-            "イベント検索",
-        ],
-        value="市場の振り返り",
-        inline=True,
-    )
-    view
+    _views = [
+        "市場の振り返り",
+        "機種サマリー",
+        "年別比較",
+        "ライフサイクル/季節",
+        "累計",
+        "販売記録",
+        "メーカーシェア",
+        "イベント検索",
+    ]
+    view = mo.ui.tabs({name: "" for name in _views}, value=_views[0])
+    mo.Html(f'<div class="gh-nav">{view}</div>')
     return view, week
 
 
@@ -152,16 +231,20 @@ def current_data(history, machine, mo, pl, view):
 @app.cell(hide_code=True)
 def summary_panel(
     annotations,
+    g,
     history,
     machine,
     machine_history,
     market_view,
+    metric_card,
+    metric_grid,
     mo,
     pl,
     ranking,
     timedelta,
     view,
     week,
+    weekly_sparkline,
 ):
     mo.stop(view.value in ("年別比較", "ライフサイクル/季節", "累計", "イベント検索"))
     if market_view:
@@ -257,15 +340,28 @@ def summary_panel(
             週間シェア="share",
             直近のイベント=pl.col("event").fill_null("—"),
         )
+        _recent = (
+            history.group_by("report_date").agg(pl.col("units").sum())
+            .sort("report_date").tail(13)["units"].to_list()
+        )
+        _leader = ""
+        _bar = ""
+        if _total > 0:
+            _leader = f"首位　{_current['full_name'][0]}　{_current['units'][0] / _total:.1%}"
+            _segments = "".join(
+                f'<span style="width:{units/_total:.4%};background:{color}"></span>'
+                for units, color in zip(_current["units"], g.get_hard_colors(_current["hw"].to_list()))
+            )
+            _bar = f'<div class="gh-share" aria-hidden="true">{_segments}</div>'
         _metrics = [
-            mo.stat(
+            metric_card(
                 f"{_total:,} 台",
                 label="週間販売台数",
                 caption=f"前週比 {_fmt_delta(_wow_diff, _wow_pct)}",
                 direction=_dir(_wow_diff),
-                bordered=True,
+                graphic=weekly_sparkline(_recent),
             ),
-            mo.stat(
+            metric_card(
                 f"{_yoy_pct:+.1%}" if _yoy_pct is not None else "—",
                 label="前年同週比",
                 caption=(
@@ -274,9 +370,8 @@ def summary_panel(
                     else "前年同週データなし"
                 ),
                 direction=_dir(_yoy_diff),
-                bordered=True,
             ),
-            mo.stat(f"{_current.height} 機種", label="集計機種", bordered=True),
+            metric_card(f"{_current.height} 機種", label="集計機種", caption=_leader, graphic=_bar),
         ]
         _table = mo.ui.table(
             _sales_table,
@@ -284,10 +379,10 @@ def summary_panel(
             pagination=False,
             show_column_summaries=False,
             show_data_types=False,
-            format_mapping={"販売台数": "{:,}", "週間シェア": "{:.1%}"},
+            format_mapping={"販売台数": "{:,.0f}", "週間シェア": "{:.1%}"},
         )
         _panel = mo.vstack(
-            [mo.hstack(_metrics, wrap=True, justify="start", gap=2), _table]
+            [metric_grid(_metrics), mo.md("### 機種別の販売状況"), _table]
         )
     else:
         _row = ranking.filter(pl.col("hw") == machine.value).row(0, named=True)
@@ -300,11 +395,11 @@ def summary_panel(
             f"{_launch['units'].sum():,} 台" if _launch.height else "記録なし"
         )
         _metrics = [
-            mo.stat(f"{_row['total']:,} 台", label="累計販売台数"),
-            mo.stat(f"{_row['weeks']:,} 週", label="記録週数"),
-            mo.stat(_launch_units, label="発売週の販売台数"),
-            mo.stat(f"{_row['total'] / _row['weeks']:,.0f} 台", label="平均週販"),
-            mo.stat(
+            metric_card(f"{_row['total']:,} 台", label="累計販売台数"),
+            metric_card(f"{_row['weeks']:,} 週", label="記録週数"),
+            metric_card(_launch_units, label="発売週の販売台数"),
+            metric_card(f"{_row['total'] / _row['weeks']:,.0f} 台", label="平均週販"),
+            metric_card(
                 f"{_row['rank']} 位",
                 label="歴代累計順位",
                 caption=f"集計対象 {ranking.height} 機種",
@@ -315,14 +410,14 @@ def summary_panel(
                 mo.md(
                     f"**{_row['full_name']}**　発売日　{_launch_label}　記録期間　{_row['first']:%Y/%m/%d} 〜 {_row['last']:%Y/%m/%d}"
                 ),
-                mo.hstack(_metrics, wrap=True, justify="start", gap=2),
+                metric_grid(_metrics),
             ]
         )
-    _panel
+    mo.Html(f'<div class="gh-detail">{_panel}</div>')
 
 
 @app.cell(hide_code=True)
-def monthly_overview(alt, g, mo, pl, scope, view):
+def monthly_overview(alt, g, mo, pl, sales_chart, scope, view):
     from datetime import date as _date
 
     mo.stop(view.value in ("年別比較", "ライフサイクル/季節", "累計", "イベント検索"))
@@ -372,7 +467,7 @@ def monthly_overview(alt, g, mo, pl, scope, view):
         .add_params(brush)
         .properties(width=max(300, len(_periods) * 18), height=165)
     )
-    month_chart = mo.ui.altair_chart(_overview, legend_selection=False)
+    month_chart = sales_chart(_overview, legend_selection=False)
     if _months.is_empty():
         _body = mo.md("2000年1月以降の対象期間に販売記録がありません。")
     else:
@@ -386,21 +481,34 @@ def monthly_overview(alt, g, mo, pl, scope, view):
                 .style({"max-width": "100%", "overflow-x": "auto", "direction": "rtl"}),
             ]
         )
-    mo.vstack([mo.md("### 月間販売台数"), _body])
+    _section = mo.vstack([mo.md("### 月間販売台数"), _body])
+    mo.Html(f'<div class="gh-section">{_section}</div>')
     return (month_chart,)
 
 
 @app.cell(hide_code=True)
-def weekly_annotation_slider(mo):
-    annotation_level = mo.ui.slider(
-        start=0,
-        stop=5,
-        step=1,
-        value=3,
-        show_value=True,
-        label="表示する注釈レベルの上限",
+def annotation_sliders(mo):
+    # タブを切り替えても画面ごとの注釈レベルを保持する。
+    def _annotation_slider():
+        return mo.ui.slider(
+            start=0,
+            stop=5,
+            step=1,
+            value=3,
+            show_value=True,
+            label="表示する注釈レベルの上限",
+        )
+
+    market_annotation_level = _annotation_slider()
+    machine_annotation_level = _annotation_slider()
+    compare_annotation_level = _annotation_slider()
+    cumulative_annotation_level = _annotation_slider()
+    return (
+        compare_annotation_level,
+        cumulative_annotation_level,
+        machine_annotation_level,
+        market_annotation_level,
     )
-    return (annotation_level,)
 
 
 @app.cell(hide_code=True)
@@ -437,20 +545,24 @@ def weekly_detail_window(g, mo, month_chart, pl, scope):
 
 @app.cell(hide_code=True)
 def weekly_detail_heading(
-    annotation_level,
     dim_weekly_line,
     ma13_toggle,
     ma4_toggle,
     ma52_toggle,
+    machine_annotation_level,
+    market_annotation_level,
+    market_view,
     mo,
     weekly_window_label,
 ):
-    mo.vstack(
+    _slider = market_annotation_level if market_view else machine_annotation_level
+    weekly_annotation_level = _slider.value
+    _section = mo.vstack(
         [
             mo.md(f"### 週間販売台数　{weekly_window_label}"),
             mo.hstack(
                 [
-                    annotation_level,
+                    _slider,
                     ma4_toggle,
                     ma13_toggle,
                     ma52_toggle,
@@ -463,6 +575,8 @@ def weekly_detail_heading(
             ),
         ]
     )
+    mo.Html(f'<div class="gh-section">{_section}</div>')
+    return (weekly_annotation_level,)
 
 
 @app.cell(hide_code=True)
@@ -484,7 +598,6 @@ def weekly_machine_picker(detail_hardware, g, market_view, mo):
 @app.cell(hide_code=True)
 def weekly_detail(
     alt,
-    annotation_level,
     detail_begin,
     detail_end,
     detail_hardware,
@@ -496,7 +609,9 @@ def weekly_detail(
     mo,
     pl,
     sales,
+    sales_chart,
     timedelta,
+    weekly_annotation_level,
     weekly_machine_toggles,
 ):
     _shown = detail_hardware
@@ -513,7 +628,7 @@ def weekly_detail(
         hw=_shown,
         begin=detail_begin,
         end=detail_end,
-        annotation_level=annotation_level.value,
+        annotation_level=weekly_annotation_level,
         padding_begin=1,
         padding_end=1,
     )
@@ -648,7 +763,7 @@ def weekly_detail(
     _combined = _combined.properties(
         width="container", height=300, title="機種別の週販推移"
     )
-    weekly_chart = mo.ui.altair_chart(
+    weekly_chart = sales_chart(
         _combined, chart_selection=False, legend_selection=False
     )
     if _active_ma_notes:
@@ -691,11 +806,11 @@ def weekly_ma_guide(mo, view):
     """).text
 
     mo.Html(f"""
-    <details style="background: #f0f7f6; border: 1px solid #b7d6d1; border-left: 4px solid #20685f; border-radius: 8px; padding: 10px 14px; margin: 4px 0;">
-      <summary style="cursor: pointer; color: #155951; font-weight: 700; font-size: 0.95rem; user-select: none;">
+    <details class="gh-guide">
+      <summary>
         📘 移動平均線と実売グラフの読み方（クリックして開く）
       </summary>
-      <div style="margin-top: 10px; color: #1f2937;">
+      <div class="gh-guide-body">
         {_guide_body}
       </div>
     </details>
@@ -803,11 +918,13 @@ def compare_year_mode(mo, view):
 
 @app.cell(hide_code=True)
 def compare_controls(
+    CHART_ACCENT,
     alt,
     compare_calendar_mode,
     machine_history,
     mo,
     pl,
+    sales_chart,
     view,
 ):
     mo.stop(view.value != "年別比較")
@@ -852,7 +969,8 @@ def compare_controls(
                 "yearly_units:Q",
                 title="年度販売台数（台）" if _is_fy else "年間販売台数（台）",
             ),
-            color=alt.condition(_pick, alt.value("#20685f"), alt.value("#b7cfc9")),
+            color=alt.value(CHART_ACCENT),
+            opacity=alt.condition(_pick, alt.value(1.0), alt.value(0.32)),
             tooltip=[
                 alt.Tooltip("period_label:O", title=_period_title),
                 alt.Tooltip(
@@ -865,7 +983,7 @@ def compare_controls(
         .add_params(_pick)
         .properties(width="container", height=170)
     )
-    year_chart = mo.ui.altair_chart(
+    year_chart = sales_chart(
         _overview, chart_selection=False, legend_selection=False
     )
     grain = mo.ui.radio(
@@ -887,16 +1005,17 @@ def compare_controls(
 
 
 @app.cell(hide_code=True)
-def compare_annotation_control(annotation_level, mo, view):
+def compare_annotation_control(compare_annotation_level, mo, view):
     mo.stop(view.value != "年別比較")
-    annotation_level
+    compare_annotation_level
 
 
 @app.cell(hide_code=True)
 def comparison(
+    CHART_ACCENT,
     alt,
-    annotation_level,
     annotations,
+    compare_annotation_level,
     compare_calendar_mode,
     date,
     grain,
@@ -904,6 +1023,7 @@ def comparison(
     machine_history,
     mo,
     pl,
+    sales_chart,
     week,
     year_chart,
 ):
@@ -939,7 +1059,7 @@ def comparison(
     _events = annotations.filter(
         (pl.col("hw") == _rows["hw"][0])
         & (pl.col("report_date") <= week.value)
-        & pl.col("level").is_between(1, annotation_level.value)
+        & pl.col("level").is_between(1, compare_annotation_level.value)
     ).sort(["level", "id"])
     _week_events = _events.unique(subset="report_date", keep="first").select(
         "report_date", "note", "desc"
@@ -1090,7 +1210,7 @@ def comparison(
     else:
         _chart = (
             alt.Chart(_data)
-            .mark_bar(color="#20685f")
+            .mark_bar(color=CHART_ACCENT)
             .encode(
                 x=alt.X(
                     "period_label:O",
@@ -1102,7 +1222,7 @@ def comparison(
                 tooltip=_tooltips,
             )
         )
-    comparison_chart = mo.ui.altair_chart(
+    comparison_chart = sales_chart(
         _chart.properties(width="container", height=320),
         chart_selection=False,
         legend_selection=False,
@@ -1235,7 +1355,7 @@ def comparison(
                 )
 
     _cumulative = _cumulative.properties(width="container", height=320)
-    annual_cumulative_chart = mo.ui.altair_chart(
+    annual_cumulative_chart = sales_chart(
         _cumulative,
         chart_selection=False,
         legend_selection=False,
@@ -1284,7 +1404,16 @@ def lifecycle_controls(mo, pl, sales, view):
 
 
 @app.cell(hide_code=True)
-def lifecycle_chart(alt, g, history, lifecycle_machines, mo, pl, view):
+def lifecycle_chart(
+    alt,
+    g,
+    history,
+    lifecycle_machines,
+    mo,
+    pl,
+    sales_chart,
+    view,
+):
     mo.stop(view.value != "ライフサイクル/季節")
     mo.stop(
         not lifecycle_machines.value,
@@ -1325,7 +1454,7 @@ def lifecycle_chart(alt, g, history, lifecycle_machines, mo, pl, view):
             title="ハード別ライフサイクル曲線（発売1年目・2年目…の年間販売台数）",
         )
     )
-    mo.ui.altair_chart(_lc_chart, chart_selection=False, legend_selection=False)
+    sales_chart(_lc_chart, chart_selection=False, legend_selection=False)
 
 
 @app.cell(hide_code=True)
@@ -1365,11 +1494,13 @@ def seasonality_controls(mo, sales, view):
 
 @app.cell(hide_code=True)
 def seasonality_lifecycle(
+    CHART_ACCENT,
     alt,
     heatmap_grain,
     history,
     mo,
     pl,
+    sales_chart,
     seasonality_scope,
     view,
 ):
@@ -1434,7 +1565,7 @@ def seasonality_lifecycle(
             title=f"季節性ヒートマップ（{_scope_label}・{heatmap_grain.value}）",
         )
     )
-    _heatmap_view = mo.ui.altair_chart(
+    _heatmap_view = sales_chart(
         _heatmap, chart_selection=False, legend_selection=False
     )
 
@@ -1449,9 +1580,9 @@ def seasonality_lifecycle(
         .with_columns(nov_dec_share=pl.col("nov_dec_units") / pl.col("annual_units"))
         .sort("year")
     )
-    _conc_chart = mo.ui.altair_chart(
+    _conc_chart = sales_chart(
         alt.Chart(_ye_conc)
-        .mark_line(point=True, color="#20685f")
+        .mark_line(point=True, color=CHART_ACCENT)
         .encode(
             x=alt.X("year:O", title="年", axis=alt.Axis(labelAngle=-45)),
             y=alt.Y(
@@ -1565,7 +1696,7 @@ def cumulative_widgets(mo, pl, sales):
 
 @app.cell(hide_code=True)
 def cumulative_controls(
-    annotation_level,
+    cumulative_annotation_level,
     cumulative_machines,
     cumulative_max_week,
     mo,
@@ -1577,7 +1708,7 @@ def cumulative_controls(
             mo.md("### 発売からの累計販売台数"),
             cumulative_machines,
             mo.hstack(
-                [cumulative_max_week, annotation_level],
+                [cumulative_max_week, cumulative_annotation_level],
                 wrap=True,
                 justify="start",
                 gap=2,
@@ -1588,15 +1719,17 @@ def cumulative_controls(
 
 @app.cell(hide_code=True)
 def cumulative_plot(
+    CHART_RULE,
     alt,
-    annotation_level,
     annotations,
+    cumulative_annotation_level,
     cumulative_machines,
     cumulative_max_week,
     g,
     history,
     mo,
     pl,
+    sales_chart,
     view,
     week,
 ):
@@ -1614,7 +1747,7 @@ def cumulative_plot(
     mo.stop(cumulative_rows.is_empty(), mo.md("表示範囲に販売記録がありません。"))
     _events = (
         annotations.filter(
-            pl.col("level").is_between(1, annotation_level.value)
+            pl.col("level").is_between(1, cumulative_annotation_level.value)
             & (pl.col("report_date") <= week.value)
         )
         .sort(["level", "id"])
@@ -1667,8 +1800,8 @@ def cumulative_plot(
         .encode(color=_color)
     )
     _guides = alt.Chart(_data).transform_filter(_pick)
-    _vertical = _guides.mark_rule(strokeDash=[4, 3]).encode(x=_x)
-    _horizontal = _guides.mark_rule(strokeDash=[4, 3]).encode(y=_y)
+    _vertical = _guides.mark_rule(strokeDash=[4, 3], color=CHART_RULE).encode(x=_x)
+    _horizontal = _guides.mark_rule(strokeDash=[4, 3], color=CHART_RULE).encode(y=_y)
     _labels = (
         _base.transform_filter(alt.datum.note != None)
         .mark_text(
@@ -1684,7 +1817,7 @@ def cumulative_plot(
         width="container",
         height=540,
     )
-    cumulative_chart = mo.ui.altair_chart(
+    cumulative_chart = sales_chart(
         _plot, chart_selection=False, legend_selection=False
     )
     mo.vstack(
@@ -1770,12 +1903,8 @@ def milestone_controls(mo, view):
     )
     milestone_bar_target = mo.ui.dropdown(
         {
-            "100万台": 1_000_000,
-            "300万台": 3_000_000,
-            "500万台": 5_000_000,
-            "1,000万台": 10_000_000,
-            "2,000万台": 20_000_000,
-            "3,000万台": 30_000_000,
+            f"{millions * 100:,}万台": millions * 1_000_000
+            for millions in (*range(1, 11), 15, 20, 25, 30)
         },
         value="500万台",
         allow_select_none=False,
@@ -1808,6 +1937,7 @@ def milestone_matrix(
     milestone_scope,
     mo,
     pl,
+    sales_chart,
     view,
 ):
     mo.stop(view.value != "累計")
@@ -1864,7 +1994,7 @@ def milestone_matrix(
 
     def _style_fastest(_row, column, value):
         if column != "機種" and isinstance(value, str) and value.startswith("★ "):
-            return {"backgroundColor": "rgba(32, 104, 95, 0.16)", "fontWeight": "bold"}
+            return {"backgroundColor": "var(--gh-table-highlight)", "fontWeight": "bold"}
         return {}
 
     _matrix_table = mo.ui.table(
@@ -1878,7 +2008,7 @@ def milestone_matrix(
 
     # 選択マイルストーンの横棒グラフ（到達週数が短い＝速い順）
     _target_th = milestone_bar_target.value
-    _target_label = next(_lbl for _lbl, _th in _milestones if _th == _target_th)
+    _target_label = milestone_bar_target.selected_key
     _bar_rows = (
         _src.filter(pl.col("sum_units") >= _target_th)
         .sort(["index_week", "report_date"])
@@ -1912,10 +2042,10 @@ def milestone_matrix(
                 alt.Tooltip("report_date:T", title="到達集計末日", format="%Y/%m/%d"),
             ],
         )
-        _texts = _base.mark_text(align="left", dx=4, fontSize=11).encode(
+        _texts = _base.mark_text(style="guide-label", align="left", dx=4, fontSize=11).encode(
             text=alt.Text("index_week:Q", format=","),
         )
-        _bar_panel = mo.ui.altair_chart(
+        _bar_panel = sales_chart(
             (_bars + _texts).properties(
                 width="container",
                 height=max(140, _bar_rows.height * 26),
@@ -1925,7 +2055,7 @@ def milestone_matrix(
             legend_selection=False,
         )
 
-    mo.vstack([_matrix_table, _bar_panel])
+    mo.vstack([_bar_panel, _matrix_table])
 
 
 @app.cell(hide_code=True)
@@ -1963,11 +2093,13 @@ def sales_records_controls(mo, sales, view):
 def sales_records(
     alt,
     g,
+    maker_colors,
     mo,
     pl,
     records_color_mode,
     records_highlight_active,
     sales,
+    sales_chart,
     view,
 ):
     mo.stop(view.value != "販売記録")
@@ -2001,7 +2133,7 @@ def sales_records(
         else alt.Color(
             "maker_name:N",
             title="メーカー",
-            scale=alt.Scale(domain=_makers, range=g.get_maker_colors(_makers)),
+            scale=alt.Scale(domain=_makers, range=maker_colors(_makers)),
             legend=alt.Legend(orient="bottom"),
         )
     )
@@ -2028,11 +2160,11 @@ def sales_records(
             alt.Tooltip("status:N", title="区分"),
         ],
     )
-    _bar_labels = _base_bar.mark_text(align="left", dx=4, fontSize=11).encode(
+    _bar_labels = _base_bar.mark_text(style="guide-label", align="left", dx=4, fontSize=11).encode(
         text=alt.Text("total:Q", format=","),
         opacity=_opacity_enc,
     )
-    _lifetime_chart = mo.ui.altair_chart(
+    _lifetime_chart = sales_chart(
         (_bars + _bar_labels).properties(
             width="container",
             height=max(260, _lifetime_raw.height * 24),
@@ -2096,7 +2228,7 @@ def sales_records(
             width = max(0, value / maximum * 100)
             return {
                 "backgroundImage": (
-                    f"linear-gradient(to right, rgba(32, 104, 95, 0.24) {width:.2f}%, "
+                    f"linear-gradient(to right, var(--gh-table-bar) {width:.2f}%, "
                     f"transparent {width:.2f}%)"
                 ),
             }
@@ -2160,12 +2292,15 @@ def maker_year_mode(mo, view):
 
 @app.cell(hide_code=True)
 def maker_share_control(
+    CHART_RULE,
     alt,
     g,
     maker_calendar_mode,
+    maker_colors,
     mo,
     pl,
     sales,
+    sales_chart,
     timedelta,
     view,
 ):
@@ -2227,7 +2362,7 @@ def maker_share_control(
             color=alt.Color(
                 "maker_name:N",
                 title="メーカー",
-                scale=alt.Scale(domain=_makers, range=g.get_maker_colors(_makers)),
+                scale=alt.Scale(domain=_makers, range=maker_colors(_makers)),
                 legend=alt.Legend(orient="bottom"),
             ),
         )
@@ -2235,7 +2370,7 @@ def maker_share_control(
     _guide = (
         alt.Chart()
         .transform_filter(_pick)
-        .mark_rule(color="#343a46", strokeWidth=2)
+        .mark_rule(color=CHART_RULE, strokeWidth=2)
         .encode(x=_x)
     )
     _click_zones = (
@@ -2252,7 +2387,7 @@ def maker_share_control(
         width=max(400, len(_years) * (64 if _is_fy else 54)),
         height=255,
     )
-    maker_timeline = mo.ui.altair_chart(
+    maker_timeline = sales_chart(
         _overview, chart_selection=False, legend_selection=False
     )
     mo.vstack(
@@ -2275,11 +2410,13 @@ def maker_share_charts(
     default_maker_year,
     g,
     maker_calendar_mode,
+    maker_colors,
     maker_timeline,
     maker_yearly_sales,
     mo,
     pl,
     sales,
+    sales_chart,
 ):
     _is_fy = maker_calendar_mode.value == "会計年度（4〜3月）"
     _year_col = "fiscal_year" if _is_fy else "year"
@@ -2313,7 +2450,7 @@ def maker_share_charts(
                 sort=_labels,
                 scale=alt.Scale(
                     domain=_labels,
-                    range=g.get_maker_colors(_data["maker_name"].to_list()),
+                    range=maker_colors(_data["maker_name"].to_list()),
                 ),
                 legend=alt.Legend(labelLimit=220),
             ),
@@ -2385,7 +2522,7 @@ def maker_share_charts(
             *([_caption] if _caption is not None else []),
             mo.hstack(
                 [
-                    mo.ui.altair_chart(
+                    sales_chart(
                         _maker_pie, chart_selection=False, legend_selection=False
                     ),
                     mo.ui.table(
@@ -2404,7 +2541,7 @@ def maker_share_charts(
             mo.md(f"#### {_year_title}の機種別シェア"),
             mo.hstack(
                 [
-                    mo.ui.altair_chart(
+                    sales_chart(
                         _hw_pie, chart_selection=False, legend_selection=False
                     ),
                     mo.ui.table(
@@ -2582,6 +2719,7 @@ def event_search_results(
 
 @app.cell(hide_code=True)
 def event_lift_analysis(
+    CHART_RULE,
     alt,
     annotations,
     event_annotation_level,
@@ -2591,6 +2729,7 @@ def event_lift_analysis(
     mo,
     pl,
     sales,
+    sales_chart,
     timedelta,
     view,
 ):
@@ -2832,7 +2971,7 @@ def event_lift_analysis(
 
     _zero_rule = (
         alt.Chart(pl.DataFrame({"rel_week": [0]}))
-        .mark_rule(strokeDash=[4, 4], color="#555555", strokeWidth=1.5)
+        .mark_rule(strokeDash=[4, 4], color=CHART_RULE, strokeWidth=1.5)
         .encode(x="rel_week:Q")
     )
 
@@ -2886,7 +3025,7 @@ def event_lift_analysis(
                 .encode(x=_x, y=alt.Y("units:Q"), text="note:N", color=_color)
             )
 
-    _ev_chart = mo.ui.altair_chart(
+    _ev_chart = sales_chart(
         alt.layer(*_layers).properties(
             width="container",
             height=380,

@@ -45,6 +45,7 @@ $(wheel_manifest): tools/build_wheel.py $(wheel_sources) ../README.md ../LICENSE
 html_files := $(shell find notebooks -name __marimo__ -prune -o -type f -name '*.py' -print | \
 	sed -e 's|^notebooks/|$(public)/|' -e 's/\.py$$/.html/' -e 's/ /\\ /g')
 notebooks: $(html_files)
+$(public)/index.html: notebooks/index.css
 ifeq ($(strip $(html_files)),)
 	$(error notebook が見つかりません: notebooks/)
 endif

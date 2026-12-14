@@ -1,0 +1,261 @@
+:root {
+  --gh-accent: #13b39f;
+  --gh-hero-border: transparent;
+  --gh-card-bg: transparent;
+  --gh-card-border: #8196ae45;
+  --gh-card-shadow: 0 4px 14px #122d4c09;
+  --gh-card-featured-bg: linear-gradient(115deg, #13bea517, #13bea505);
+  --gh-card-featured-border: #13bea566;
+  --gh-inc-bg: #d9f7ee;
+  --gh-inc-fg: #006452;
+  --gh-dec-bg: #ffebed;
+  --gh-dec-fg: #aa2846;
+  --gh-spark-fill: #17bba6;
+  --gh-spark-fill-opacity: .13;
+  --gh-spark-stroke: #13b39f;
+  --gh-thead-bg: #708aaa15;
+  --gh-row-hover-bg: #13bea510;
+  --gh-table-highlight: rgba(32, 104, 95, 0.16);
+  --gh-table-bar: rgba(32, 104, 95, 0.24);
+  --gh-guide-bg: #f0f7f6;
+  --gh-guide-border: #b7d6d1;
+  --gh-guide-accent: #20685f;
+  --gh-guide-summary-fg: #155951;
+  --gh-guide-body-fg: #1f2937;
+}
+
+:root:has(body.dark), .dark {
+  --gh-accent: #2dd4bf;
+  --gh-hero-border: rgba(114, 240, 213, 0.18);
+  --gh-card-bg: rgba(255, 255, 255, 0.03);
+  --gh-card-border: rgba(148, 163, 184, 0.22);
+  --gh-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+  --gh-card-featured-bg: linear-gradient(115deg, rgba(23, 187, 166, 0.2), rgba(23, 187, 166, 0.05));
+  --gh-card-featured-border: rgba(45, 212, 191, 0.45);
+  --gh-inc-bg: rgba(19, 190, 165, 0.18);
+  --gh-inc-fg: #5eead4;
+  --gh-dec-bg: rgba(244, 63, 94, 0.2);
+  --gh-dec-fg: #fda4af;
+  --gh-spark-fill: #2dd4bf;
+  --gh-spark-fill-opacity: .18;
+  --gh-spark-stroke: #2dd4bf;
+  --gh-thead-bg: rgba(148, 163, 184, 0.12);
+  --gh-row-hover-bg: rgba(45, 212, 191, 0.12);
+  --gh-table-highlight: rgba(45, 212, 191, 0.22);
+  --gh-table-bar: rgba(45, 212, 191, 0.3);
+  --gh-guide-bg: rgba(20, 44, 42, 0.72);
+  --gh-guide-border: rgba(45, 212, 191, 0.28);
+  --gh-guide-accent: #2dd4bf;
+  --gh-guide-summary-fg: #5eead4;
+  --gh-guide-body-fg: var(--foreground, #eceeed);
+}
+
+.gh-hero, .gh-grid, .gh-nav {
+  font-family: system-ui, "Hiragino Sans", sans-serif;
+}
+
+.gh-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--gh-hero-border);
+  border-radius: 16px;
+  background: linear-gradient(112deg, #101d35 35%, #14375a 78%, #115467);
+  padding: 22px clamp(18px, 3vw, 40px);
+  color: white;
+}
+
+.gh-hero:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#88fff854 1px, transparent 1px) 0 0/13px 13px;
+  mask-image: linear-gradient(100deg, transparent 35%, black);
+}
+
+.gh-hero h1 {
+  font-size: clamp(21px, 2.2vw, 32px);
+  line-height: 1.35;
+  font-weight: 750;
+  letter-spacing: .045em;
+  color: white;
+  margin: 6px 0 0;
+  border: 0;
+  padding: 0;
+}
+
+.gh-hero span {
+  font: 700 11px ui-monospace, monospace;
+  letter-spacing: .16em;
+  color: #72f0d5;
+}
+
+.gh-hero svg {
+  position: absolute;
+  right: 12%;
+  top: 0;
+  width: 32%;
+  height: 100%;
+  z-index: -1;
+}
+
+.gh-nav {
+  overflow-x: auto;
+  zoom: .92;
+}
+
+.gh-grid:has(> :nth-child(5)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+
+.gh-grid:has(> :nth-child(5)) .gh-card {
+  padding: 16px 12px;
+}
+
+.gh-grid:has(> :nth-child(5)) .gh-value {
+  font-size: clamp(19px, 14cqw, 30px);
+}
+
+.gh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 10px;
+}
+
+.gh-card {
+  position: relative;
+  background: var(--gh-card-bg);
+  border: 1px solid var(--gh-card-border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: var(--gh-card-shadow);
+  container-type: inline-size;
+}
+
+.gh-card:first-child {
+  background: var(--gh-card-featured-bg);
+  border-color: var(--gh-card-featured-border);
+}
+
+.gh-label, .gh-caption {
+  font-size: 13px;
+  font-weight: 550;
+  opacity: .8;
+}
+
+.gh-value {
+  font-size: clamp(24px, 10cqw, 36px);
+  line-height: 1.35;
+  margin: 6px 0;
+  font-weight: 730;
+  letter-spacing: -.035em;
+}
+
+.gh-value small {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.gh-card .increase, .gh-card .decrease {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  opacity: 1;
+  font-size: 12px;
+  background: var(--gh-inc-bg);
+  color: var(--gh-inc-fg);
+}
+
+.gh-card .decrease {
+  background: var(--gh-dec-bg);
+  color: var(--gh-dec-fg);
+}
+
+.gh-spark {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  width: 35%;
+  max-width: 150px;
+}
+
+.gh-spark polygon {
+  fill: var(--gh-spark-fill);
+  opacity: var(--gh-spark-fill-opacity);
+}
+
+.gh-spark polyline {
+  stroke: var(--gh-spark-stroke);
+}
+
+@container (width < 200px) {
+  .gh-spark {
+    display: none;
+  }
+}
+
+.gh-share {
+  display: flex;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 5px;
+  margin-top: 10px;
+}
+
+.gh-detail {
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-detail table thead {
+  background-color: var(--gh-thead-bg);
+}
+
+.gh-detail table tbody tr:hover {
+  background-color: var(--gh-row-hover-bg);
+}
+
+.gh-guide {
+  background: var(--gh-guide-bg);
+  border: 1px solid var(--gh-guide-border);
+  border-left: 4px solid var(--gh-guide-accent);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 4px 0;
+}
+
+.gh-guide > summary {
+  cursor: pointer;
+  color: var(--gh-guide-summary-fg);
+  font-weight: 700;
+  font-size: 0.95rem;
+  user-select: none;
+}
+
+.gh-guide-body {
+  margin-top: 10px;
+  color: var(--gh-guide-body-fg);
+}
+
+body:has(.gh-hero) .marimo h3, .gh-detail h3, .gh-section h3 {
+  border-left: 4px solid var(--gh-accent);
+  padding-left: 11px;
+  font-size: 18px;
+  line-height: 1.35;
+  margin: 12px 0 6px;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .gh-hero svg {
+    right: 0;
+    width: 25%;
+  }
+
+  .gh-hero span {
+    font-size: 9px;
+    letter-spacing: .08em;
+  }
+}
