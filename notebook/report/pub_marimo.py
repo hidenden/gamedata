@@ -149,7 +149,7 @@ def insert_css_link(soup: BeautifulSoup) -> BeautifulSoup:
     head = soup.find("head")
     if not head:
         raise RuntimeError("Error: <head> not found")
-    for url in ["./custom.css"]:
+    for url in ["../custom.css"]:
         link = soup.new_tag("link")
         link["rel"] = "stylesheet"
         link["href"] = url

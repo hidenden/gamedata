@@ -64,4 +64,4 @@ watcher_on_save = "autorun"
 
 [tool.marimo.display]
 theme = "system"
-custom_css = ["public/2026/custom.css"]
+custom_css = ["public/custom.css"]
