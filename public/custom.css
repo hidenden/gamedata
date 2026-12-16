@@ -139,6 +139,25 @@ body:not(:has(.gh-hero)) .markdown h4 {
   text-overflow: ellipsis;
 }
 
+/* ハードウェアアイコン（見出し内は Flexbox で縦中央揃え＆文字高さに追従） */
+body:not(:has(.gh-hero)) .markdown :is(h2, h3, h4):has(.hw-icon) {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+body:not(:has(.gh-hero)) .markdown .hw-icon {
+  display: inline-block;
+  margin: 0 !important;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+body:not(:has(.gh-hero)) .markdown :is(h2, h3, h4) .hw-icon {
+  height: 1.25em;
+  width: auto;
+}
+
 /* リスト・引用 */
 body:not(:has(.gh-hero)) .markdown ul > li::marker,
 body:not(:has(.gh-hero)) .markdown ol > li::marker {

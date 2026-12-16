@@ -43,19 +43,23 @@ def test_get_icon_html_defaults_and_options() -> None:
     assert tag.startswith('<img src="data:image/png;base64,')
     assert 'width="32" height="32"' in tag
     assert 'alt="PS5"' in tag
+    assert 'class="hw-icon"' in tag
+    assert "display: inline-block;" in tag
+    assert "margin: 0;" in tag
     assert "image-rendering: pixelated;" in tag
-    assert "class=" not in tag
+    assert "width: 32px" not in tag
 
     custom = g.get_icon_html(
         "SATURN",
         size=48,
         display_size=24,
         alt='SEGA "Saturn" <1>',
-        css_class='hw-icon "main"',
+        css_class='custom-icon "main"',
     )
     assert 'width="24" height="24"' in custom
+    assert "width: 24px; height: 24px;" in custom
     assert 'alt="SEGA &quot;Saturn&quot; &lt;1&gt;"' in custom
-    assert 'class="hw-icon &quot;main&quot;"' in custom
+    assert 'class="hw-icon custom-icon &quot;main&quot;"' in custom
 
     decorative = g.get_icon_html("Wii", size=32, alt="")
     assert 'alt=""' in decorative

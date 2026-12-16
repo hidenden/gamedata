@@ -12,7 +12,7 @@ from functools import lru_cache
 from html import escape
 from importlib import resources
 
-ICON_SIZES: tuple[int, ...] = (32, 48)
+ICON_SIZES: tuple[int, ...] = (24, 32, 48)
 
 
 def _icon_resource(hw_key: str, size: int):
@@ -57,7 +57,7 @@ def get_icon_bytes(hw: str, size: int = 32) -> bytes:
 
     Args:
         hw: ハードウェア識別子（例: "PS5", "NS2", "ps5"）。大文字・小文字は区別しない。
-        size: アイコンサイズ（32 または 48）。
+        size: アイコンサイズ（24、32、または 48）。
 
     Returns:
         bytes: PNG 画像のバイト列。
@@ -77,7 +77,7 @@ def get_icon_data_uri(hw: str, size: int = 32) -> str:
 
     Args:
         hw: ハードウェア識別子（例: "PS5", "NS2"）。
-        size: アイコンサイズ（32 または 48）。
+        size: アイコンサイズ（24、32、または 48）。
 
     Returns:
         str: "data:image/png;base64,..." 形式の文字列。
@@ -98,21 +98,35 @@ def get_icon_html(
 
     Args:
         hw: ハードウェア識別子（例: "PS5", "NS2"）。
-        size: 読み込む画像リソースのサイズ（32 または 48）。
-        display_size: HTML 上の表示サイズ（px）。省略時は `size` と同じ。
+        size: 読み込む画像リソースのサイズ（24、32、または 48）。
+        display_size: HTML 上の表示サイズ（px）。省略時は `size` 属性のみ設定し、
+            見出し内など CSS 側のサイズ指定（`1.25em` 等）に追従できる。
         alt: `alt` 属性。省略時は `hw`。装飾用途なら `""` を指定。
-        css_class: 追加する CSS クラス名。
+        css_class: 追加する CSS クラス名（デフォルトの `hw-icon` に併記される）。
 
     Returns:
         str: Data URI を埋め込んだ `<img>` タグ文字列。
     """
     uri = get_icon_data_uri(hw, size=size)
+    if display_size is not None and display_size <= 0:
+        raise ValueError(f"display_size must be positive, got {display_size}.")
     px = size if display_size is None else display_size
-    if px <= 0:
-        raise ValueError(f"display_size must be positive, got {px}.")
     alt_text = escape(hw if alt is None else alt, quote=True)
-    class_attr = f' class="{escape(css_class, quote=True)}"' if css_class else ""
+    classes = ["hw-icon"]
+    if css_class.strip():
+        classes.append(css_class.strip())
+    class_attr = escape(" ".join(classes), quote=True)
+    style_parts = [
+        "display: inline-block",
+        "margin: 0",
+        "image-rendering: pixelated",
+        "vertical-align: -0.2em",
+    ]
+    if display_size is not None:
+        style_parts.append(f"width: {display_size}px")
+        style_parts.append(f"height: {display_size}px")
+    style = "; ".join(style_parts) + ";"
     return (
         f'<img src="{uri}" width="{px}" height="{px}" alt="{alt_text}"'
-        f'{class_attr} style="image-rendering: pixelated; vertical-align: middle;" />'
+        f' class="{class_attr}" style="{style}" />'
     )

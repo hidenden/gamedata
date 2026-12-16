@@ -60,6 +60,15 @@ def load_data():
 
 
 @app.cell
+def _():
+    ns2_img = g.get_icon_html("ns2", 24, display_size=24)
+    nsw_img = g.get_icon_html("nsw", 24, display_size=24)
+    ps5_img = g.get_icon_html("ps5", 24, display_size=24)
+    xsx_img = g.get_icon_html("xsx", 24, display_size=24)
+    return ns2_img, nsw_img, ps5_img, xsx_img
+
+
+@app.cell
 def report_setup(hard_sales_all_df: pl.DataFrame, is_publish):
     # レポート日付
     from report_config import get_config
@@ -132,7 +141,7 @@ def units_by_date_hw_table(
 
 @app.cell(hide_code=True)
 def md_top():
-    mo.md("""
+    mo.md(f"""
     12月6日集計の4機種計は113,764台と、5月以来28週ぶりに10万台を突破しました。
 
     主役は好調なSwitch2です。前週比51.0%増の68,218台と11月1日集計以来5週ぶりの6万台後半へ急伸し、年間累計も300万台目前（2,983,008台）に迫りました。ソフトでも「ドラクエモンスターズ4(12/3)」がSwitch2版だけで156,932本（3機種計290,188本の過半）を売り上げて首位に立ち、3位のSwitch2版「モンスターハンターワイルズ(12/4)」（78,997本）や「ゼルダの伝説 時のオカリナ」（22,807本・累計71万本超）など定番作と相まって本体需要を力強く押し上げています。[ファミ通集計](https://www.famitsu.com/article/202612/96837)
@@ -211,9 +220,9 @@ def md_yearly_cumulative_comparison_1():
 
 
 @app.cell(hide_code=True)
-def md_ps5_yearly_cumulative_title():
-    mo.md(r"""
-    ### PlayStation 5(2024年, 2025年, 2026年)
+def md_ps5_yearly_cumulative_title(ps5_img):
+    mo.md(f"""
+    ### {ps5_img}PlayStation 5(2024年, 2025年, 2026年)
     """)
 
 
@@ -279,9 +288,9 @@ def _():
 
 
 @app.cell(hide_code=True)
-def md_switch_yearly_cumulative_title():
-    mo.md(r"""
-    ### Switch(2024年, 2025年, 2026年)
+def md_switch_yearly_cumulative_title(nsw_img):
+    mo.md(f"""
+    ### {nsw_img}Switch(2024年, 2025年, 2026年)
     """)
 
 
@@ -338,9 +347,9 @@ def md_switch_yearly():
 
 
 @app.cell(hide_code=True)
-def switch2_yearly_cumulative_title():
-    mo.md(r"""
-    ### Switch2(2025年, 2026年)
+def switch2_yearly_cumulative_title(ns2_img):
+    mo.md(f"""
+    ### {ns2_img}Switch2(2025年, 2026年)
     """)
 
 
@@ -407,9 +416,9 @@ def md_monthly_sales_trend_title():
 
 
 @app.cell(hide_code=True)
-def md_ns2_monthly_sales_title():
-    mo.md(r"""
-    ### Nintendo Switch2: 月間販売台数
+def md_ns2_monthly_sales_title(ns2_img):
+    mo.md(f"""
+    ### {ns2_img}Nintendo Switch2: 月間販売台数
     """)
 
 
@@ -447,9 +456,9 @@ def md_switch2_monthly():
 
 
 @app.cell(hide_code=True)
-def md_switch_monthly_sales_title():
-    mo.md(r"""
-    ### Nintendo Switch: 月間販売台数
+def md_switch_monthly_sales_title(nsw_img):
+    mo.md(f"""
+    ### {nsw_img}Nintendo Switch: 月間販売台数
     """)
 
 
@@ -486,9 +495,9 @@ def md_switch_monthly():
 
 
 @app.cell(hide_code=True)
-def md_ps5_monthly_sales_title():
-    mo.md(r"""
-    ### PlayStation 5: 月間販売台数
+def md_ps5_monthly_sales_title(ps5_img):
+    mo.md(f"""
+    ### {ps5_img}PlayStation 5: 月間販売台数
     """)
 
 
@@ -525,9 +534,9 @@ def md_ps5_monthly():
 
 
 @app.cell(hide_code=True)
-def _():
-    mo.md(r"""
-    ### Xbox Series X|S: 月間販売台数
+def _(xsx_img):
+    mo.md(f"""
+    ### {xsx_img}Xbox Series X|S: 月間販売台数
     """)
 
 
@@ -587,9 +596,9 @@ def cumulative_sales_trend_chart(report_date: datetime):
 
 
 @app.cell(hide_code=True)
-def _():
-    mo.md(r"""
-    ### 累計販売推移(Switch2, PS5拡大)
+def _(ns2_img, ps5_img):
+    mo.md(f"""
+    ### 累計販売推移({ns2_img}Switch2, {ps5_img}PS5拡大)
     """)
 
 
@@ -657,9 +666,9 @@ def md_cumulative_ps5_switch2():
 
 
 @app.cell
-def md_ns2_sales_weeks_title(switch2_latest):
+def md_ns2_sales_weeks_title(ns2_img, switch2_latest):
     _ns2_weeks = switch2_latest["index_week"]
-    mo.md(f"### Switch2: {_ns2_weeks}週目の累計状況")
+    mo.md(f"### {ns2_img}Switch2: {_ns2_weeks}週目の累計状況")
 
 
 @app.cell
