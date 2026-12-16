@@ -666,9 +666,16 @@ def md_cumulative_ps5_switch2():
 
 
 @app.cell
-def md_ns2_sales_weeks_title(ns2_img, switch2_latest):
-    _ns2_weeks = switch2_latest["index_week"]
-    mo.md(f"### {ns2_img}Switch2: {_ns2_weeks}週目の累計状況")
+def _(switch2_latest):
+    ns2_weeks = switch2_latest["index_week"]
+    return (ns2_weeks,)
+
+
+@app.cell(hide_code=True)
+def md_ns2_sales_weeks_title(ns2_img, ns2_weeks):
+    mo.md(f"""
+    ### {ns2_img}Switch2: {ns2_weeks}週目の累計状況
+    """)
 
 
 @app.cell
