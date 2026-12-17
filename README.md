@@ -36,7 +36,7 @@ print(catalog.render(catalog.search("発売からの累計を比較")))
    - example/ : データ分析関数群の使用例を示すnotebookを格納する場所
    - dashboard/ : データ分析関数群を使ったダッシュボードnotebookを格納する場所
    - draft/ : 開発用のnotebookを格納する場所
-- docs/ : src/gamedataのデータ処理関数のドキュメントを格納する場所
+- docs/ : 設計書や利用・運用ガイドなどのドキュメントを格納する場所
 - public/ : 公開用の分析結果を格納する場所､この配下がWebサイトにアップロードされる
 
 
@@ -91,14 +91,6 @@ uv run pytest tests/test_util.py
 uv run pytest -v
 ```
 
-
-## ドキュメントの生成
-
-ドキュメントはpdocで作成します｡
-
-```bash
-uv run pdoc src/gamedata/ -o docs/
-```
 
 ## トラブルシュート: uv で gamedata が import できない
 
