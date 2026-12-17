@@ -137,6 +137,13 @@ from .marimo_util import (
     HwSelect,
     MakerSelect,
 )
+from .icons import (
+    ICON_SIZES,
+    get_icon_bytes,
+    get_icon_data_uri,
+    get_icon_html,
+    has_icon,
+)
 from .util import (
     # Utility functions can be added here
     report_begin,

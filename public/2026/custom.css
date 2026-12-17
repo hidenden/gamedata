@@ -1,279 +1,267 @@
-/* カスタムCSS */
-
-* {
-  /* GitHub(Primer)寄りにトーン調整 */
-  --nb-bg: #fafbfc;       /* 旧: #fafbfc */
-  --nb-fg: #1f2328;          /* 旧: #24292e */
-  --nb-muted: #656d76;       /* 旧: #6a737d */
-  --nb-link: #0969da;        /* 旧: #0366d6 */
-
-  --nb-h1: #1f2328;
-  --nb-h2: #1f2328;
-  --nb-h3: #1f2328;
-  --nb-h4: #1f2328;
-
-  --nb-h1-border: #d0d7de;   /* GitHubのborderトーン */
-  --nb-h2-border: #d8dee4;
-
-  --nb-table-border: #d0d7de;
-  --nb-td-border: #d8dee4;
-  --nb-table-head-bg: #f6f8fa;
-  --nb-row-even: #f4f6fa;
-  --nb-row-hover: #e8eaf0;
-  --nb-code-border: #d0d7de;
-
-  /* 追加: フォーカスリング色を変数化 */
-  --nb-focus-ring: #0969da;
-
-  color-scheme: light dark;
-
-  /*   --nb-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; */
-  /* font-family: var(--nb-font-family); */
-  line-height: 1.4;
-  /* color: var(--nb-fg); */
-  /* background-color: var(--nb-bg); */
-  /* max-width: 900px; */
-  /* margin: 0 auto; */
-  /* padding: 2rem 1rem; */
-
-  /* padding-top: 1.5rem; */
-  /* line-break: strict; */
-  /* overflow-wrap: anywhere; */
-  /* word-break: normal; */
-}
+/* 週販レポート用カスタムCSS（dashboard/notebooks/index.css とデザインを統一） */
 
 :root {
-  --nb-font-sans: system-ui, -apple-system, BlinkMacSystemFont,
+  --wr-font-sans: system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", "Helvetica Neue",
     "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Hiragino Kaku Gothic Pro",
     "Yu Gothic", "YuGothic", "Meiryo",
     "Noto Sans JP", "Noto Sans CJK JP", "Roboto", "Arial",
     sans-serif;
-  
-  --nb-font-mono: ui-monospace, "SFMono-Regular", "Menlo", "Monaco",
+  --wr-font-mono: ui-monospace, "SFMono-Regular", "Menlo", "Monaco",
     "Cascadia Mono", "Consolas", monospace;
+
+  /* index.css (--gh-*) と統一したティール＆スレート基調 */
+  --wr-accent: #13b39f;
+  --wr-accent-soft: #13bea566;
+  --wr-hero-border: transparent;
+  --wr-border: #8196ae45;
+  --wr-td-border: #8196ae30;
+  --wr-card-shadow: 0 4px 14px #122d4c09;
+
+  --wr-thead-bg: #708aaa15;
+  --wr-row-even: #708aaa0a;
+  --wr-row-hover: #13bea510;
+
+  --wr-link: #155951;
+  --wr-link-hover: #0e7c6d;
+  --wr-focus-ring: #13b39f;
+
+  --wr-guide-bg: #f0f7f6;
+  --wr-guide-border: #b7d6d1;
+  --wr-guide-accent: #20685f;
 }
 
-@media (prefers-color-scheme: dark) {
-  * {
-    --nb-bg: #0d1117;
-    --nb-fg: #e6edf3;
-    --nb-muted: #8b949e;
-    --nb-link: #2f81f7;
+:root:has(body.dark),
+.dark {
+  --wr-accent: #2dd4bf;
+  --wr-accent-soft: rgba(45, 212, 191, 0.45);
+  --wr-hero-border: rgba(114, 240, 213, 0.18);
+  --wr-border: rgba(148, 163, 184, 0.22);
+  --wr-td-border: rgba(148, 163, 184, 0.16);
+  --wr-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
 
-    --nb-h1: #e6edf3;
-    --nb-h1-border: #30363d;
-    --nb-h2: #e6edf3;
-    --nb-h2-border: #30363d;
-    --nb-h3: #e6edf3;
-    --nb-h4: #e6edf3;
+  --wr-thead-bg: rgba(148, 163, 184, 0.12);
+  --wr-row-even: rgba(148, 163, 184, 0.05);
+  --wr-row-hover: rgba(45, 212, 191, 0.12);
 
-    --nb-table-border: #30363d;
-    --nb-td-border: #30363d;
-    --nb-table-head-bg: #161b22;
-    --nb-row-even: #161b22;
-    --nb-row-hover: #1f2937;
-    --nb-code-border: #30363d;
+  --wr-link: #5eead4;
+  --wr-link-hover: #2dd4bf;
+  --wr-focus-ring: #2dd4bf;
 
-    --nb-focus-ring: #2f81f7;
-  }
+  --wr-guide-bg: rgba(20, 44, 42, 0.72);
+  --wr-guide-border: rgba(45, 212, 191, 0.28);
+  --wr-guide-accent: #2dd4bf;
 }
 
-html,
-body,
-#root,
-.markdown,
-.prose {
-  font-family: var(--nb-font-sans);
+/* タイポグラフィ（index.py は .gh-hero を持つため除外） */
+body:not(:has(.gh-hero)) .markdown,
+body:not(:has(.gh-hero)) .prose {
+  font-family: var(--wr-font-sans);
+  line-height: 1.65;
 }
 
-/* 見出しスタイル - GitHubライクだがよりシンプルに */
-.markdown h1 {
-  font-size: 1.8rem;
+/* ヒーロータイトル（index.css の .gh-hero と統一） */
+body:not(:has(.gh-hero)) .markdown h1 {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--wr-hero-border);
+  border-radius: 16px;
+  background: linear-gradient(112deg, #101d35 35%, #14375a 78%, #115467);
+  padding: 22px clamp(18px, 3vw, 36px);
+  margin: 4px 0 12px;
+  color: #ffffff;
+  font-family: var(--wr-font-sans);
+  font-size: clamp(20px, 2.2vw, 30px);
+  line-height: 1.35;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+  box-shadow: var(--wr-card-shadow);
+}
+
+body:not(:has(.gh-hero)) .markdown h1::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#88fff854 1px, transparent 1px) 0 0 / 13px 13px;
+  mask-image: linear-gradient(100deg, transparent 35%, black);
+}
+
+body:not(:has(.gh-hero)) .markdown h1 strong {
+  display: inline-block;
+  margin-left: 0.5em;
+  padding: 2px 8px;
+  border: 1px solid rgba(114, 240, 213, 0.45);
+  border-radius: 6px;
+  background: rgba(114, 240, 213, 0.16);
+  color: #72f0d5;
+  font-family: var(--wr-font-mono);
+  font-size: 0.52em;
   font-weight: 700;
-  font-family: var(--nb-font-sans);
-  /* color: var(--nb-h1); */
-  border-bottom: 1px solid var(--nb-h1-border);
-  padding-bottom: 0.75rem;
+  letter-spacing: 0.12em;
+  vertical-align: middle;
 }
 
-.markdown h2 {
-  font-size: 1.5rem;
+/* セクション見出し（index.css のティール左ボーダーと統一） */
+body:not(:has(.gh-hero)) .markdown h2 {
+  font-family: var(--wr-font-sans);
+  font-size: 1.35rem;
   font-weight: 700;
-  font-family: var(--nb-font-sans);
-  padding-bottom: 0.2rem;
-  border-bottom: 1px solid var(--nb-h2-border);
+  line-height: 1.35;
+  border-left: 4px solid var(--wr-accent);
+  border-bottom: 1px solid var(--wr-border);
+  padding: 2px 0 0.35rem 12px;
+  margin: 1.5rem 0 0.75rem;
 }
 
-.markdown h3 {
-  font-size: 1.3rem;
+body:not(:has(.gh-hero)) .markdown h3 {
+  font-family: var(--wr-font-sans);
+  font-size: 1.12rem;
   font-weight: 700;
-  font-family: var(--nb-font-sans);
+  line-height: 1.35;
+  border-left: 3px solid var(--wr-accent-soft);
+  padding-left: 10px;
+  margin: 1.1rem 0 0.45rem;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;  
+  text-overflow: ellipsis;
 }
 
-.markdown h4 {
-  font-size: 1.1rem;
+body:not(:has(.gh-hero)) .markdown h4 {
+  font-family: var(--wr-font-sans);
+  font-size: 1rem;
   font-weight: 700;
-  font-family: var(--nb-font-sans);
+  line-height: 1.35;
+  margin: 0.9rem 0 0.35rem;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;  
+  text-overflow: ellipsis;
 }
 
-/* テキストコンテンツ */
-
-/*
-p {
-  margin-top: 0;
-  margin-bottom: 1rem;
-  line-height: 1.4;
+/* リスト・引用 */
+body:not(:has(.gh-hero)) .markdown ul > li::marker,
+body:not(:has(.gh-hero)) .markdown ol > li::marker {
+  color: var(--wr-accent);
 }
 
-ul {
-  margin-bottom: 1rem;
+body:not(:has(.gh-hero)) .markdown blockquote {
+  background: var(--wr-guide-bg);
+  border: 1px solid var(--wr-guide-border);
+  border-left: 4px solid var(--wr-guide-accent);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 0.75rem 0;
+  font-style: normal;
 }
 
-li {
-  margin-bottom: 0.25rem;
-}
-*/
-
-/* データフレーム（テーブル）スタイル
-   NOTE: 横スクロールを table / table.dataframe 両方に適用（幅が小さい表は内容幅に追従） */
-
-table,
-table.sales-table,
-table.dataframe {
-  font-family: var(--nb-font-sans);
-}
-
-table.sales-table tbody tr:nth-child(even),
-table.dataframe tbody tr:nth-child(even) {
-  background-color: var(--nb-row-even);
-}
-
-
-table.sales-table {
-  display: block;
-  width: 100%;
-  border-collapse: collapse;
-  overflow-x:auto !important;
-  overflow-y:hidden !important;
-  -webkit-overflow-scrolling: touch;
-  font-size: 0.9rem;
-  /* border: 1px solid var(--nb-table-border); */
-}
-
-
-/*
-table.sales-table {
-  width: auto;
-  max-width: 100%;
-  margin: 1rem 0;
-  border-collapse: collapse;
-  border: 1px solid var(--nb-table-border);
-  font-size: 0.9rem;
-
-  display: inline-table;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-  */
-
-
-table.sales-table tbody tr:hover,
-table.dataframe tbody tr:hover {
-  background-color: var(--nb-row-hover);
-}
-
-table.sales-table tbody td,
-table.sales-table tbody th,
-table.dataframe tbody td,
-table.dataframe tbody th {
-  padding: 0.25rem 0.75rem;  /* Changed from 0.5rem to 0.25rem for smaller vertical padding */
-  border-top: 1px solid var(--nb-td-border);
-  white-space: nowrap;
-}
-
-/* 複数レベルのインデックスを持つテーブル */
-table.sales-table tbody tr th.level0 {
-  font-weight: 600;
-}
-
-/* 複数レベルのインデックスを持つテーブル */
-table.sales-table tbody tr th.level1 {
-  text-align: left;
-}
-
-table.sales-table tbody tr td.data {
-  text-align: right;
-  font-variant-numeric: tabular-nums; /* 等幅数字で揃える */
-}
-
-/* ページ先頭のタイトル部分 */
-/*(
-h1:first-child {
-  text-align: center;
-  font-size: 1.8rem;
-  margin-top: 0.5rem;
-  padding-bottom: 0.75rem;
-  color: var(--nb-h1);
-  border-bottom: 1px solid var(--nb-h1-border);
-}
-*/
-
-/* リンクスタイル（GitHub寄りの下線挙動＋フォーカスリング） */
-a {
-  color: var(--nb-link);
+/* リンク（ティール基調＋フォーカスリング） */
+body:not(:has(.gh-hero)) .markdown a,
+body:not(:has(.gh-hero)) .prose a {
+  color: var(--wr-link);
   text-decoration: none;
   text-underline-offset: 0.18em;
 }
 
-a:hover {
+body:not(:has(.gh-hero)) .markdown a:hover,
+body:not(:has(.gh-hero)) .prose a:hover {
+  color: var(--wr-link-hover);
   text-decoration: underline;
   text-decoration-thickness: 2px;
 }
 
-a:focus-visible {
-  outline: 2px solid var(--nb-focus-ring);
+body:not(:has(.gh-hero)) .markdown a:focus-visible,
+body:not(:has(.gh-hero)) .prose a:focus-visible {
+  outline: 2px solid var(--wr-focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
+/* データフレーム（テーブル）スタイル（index.css の .gh-detail table と統一） */
+body:not(:has(.gh-hero)) table.sales-table,
+body:not(:has(.gh-hero)) table.dataframe {
+  font-family: var(--wr-font-sans);
+  font-variant-numeric: tabular-nums;
+}
 
+body:not(:has(.gh-hero)) table.sales-table {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  font-size: 0.9rem;
+}
+
+body:not(:has(.gh-hero)) table.sales-table thead,
+body:not(:has(.gh-hero)) table.dataframe thead {
+  background-color: var(--wr-thead-bg);
+}
+
+body:not(:has(.gh-hero)) table.sales-table thead th,
+body:not(:has(.gh-hero)) table.dataframe thead th {
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--wr-border);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+body:not(:has(.gh-hero)) table.sales-table tbody tr:nth-child(even),
+body:not(:has(.gh-hero)) table.dataframe tbody tr:nth-child(even) {
+  background-color: var(--wr-row-even);
+}
+
+body:not(:has(.gh-hero)) table.sales-table tbody tr:hover,
+body:not(:has(.gh-hero)) table.dataframe tbody tr:hover {
+  background-color: var(--wr-row-hover);
+}
+
+body:not(:has(.gh-hero)) table.sales-table tbody td,
+body:not(:has(.gh-hero)) table.sales-table tbody th,
+body:not(:has(.gh-hero)) table.dataframe tbody td,
+body:not(:has(.gh-hero)) table.dataframe tbody th {
+  padding: 0.28rem 0.75rem;
+  border-top: 1px solid var(--wr-td-border);
+  white-space: nowrap;
+}
+
+/* 複数レベルのインデックスを持つテーブル */
+body:not(:has(.gh-hero)) table.sales-table tbody tr th.level0 {
+  font-weight: 600;
+}
+
+body:not(:has(.gh-hero)) table.sales-table tbody tr th.level1 {
+  text-align: left;
+}
+
+body:not(:has(.gh-hero)) table.sales-table tbody tr td.data {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 
 /* marimo notebook固有の定義 */
 
 /* Marimo 0.26 の静的エクスポートで追加されたセル間の余白を詰める */
-#root .flex.flex-col.gap-5:has(> .marimo-cell) {
+body:not(:has(.gh-hero)) #root .flex.flex-col.gap-5:has(> .marimo-cell) {
   row-gap: 0;
 }
 
-[data-testid="watermark"] {
+body:not(:has(.gh-hero)) [data-testid="watermark"],
+body:not(:has(.gh-hero)) [data-testid="static-notebook-banner"],
+body:not(:has(.gh-hero)) [data-testid="made-with-marimo"] {
   display: none !important;
 }
 
-[data-testid="static-notebook-banner"] {
-    display: none !important;
-}
-
-/* 必要に応じて "Made with Marimo" なども隠す */
-[data-testid="made-with-marimo"] {
-    display: none !important;
-}
-
 /* Static notebook などの通知を全体抑止 */
-[data-testid="glide-portal"] [role="status"],
-[data-testid="glide-portal"] [role="alert"],
-[data-testid="glide-portal"] [data-sonner-toaster],
-[data-testid="glide-portal"] [data-sonner-toast],
-[role="region"]:has(> ol[class*="z-100"]),
-ol[class*="z-100"][class*="max-h-screen"],
-ol[class*="z-100"][class*="max-h-screen"] > li,
-[data-testid*="static-notebook"] {
+body:not(:has(.gh-hero)) [data-testid="glide-portal"] [role="status"],
+body:not(:has(.gh-hero)) [data-testid="glide-portal"] [role="alert"],
+body:not(:has(.gh-hero)) [data-testid="glide-portal"] [data-sonner-toaster],
+body:not(:has(.gh-hero)) [data-testid="glide-portal"] [data-sonner-toast],
+body:not(:has(.gh-hero)) [role="region"]:has(> ol[class*="z-100"]),
+body:not(:has(.gh-hero)) ol[class*="z-100"][class*="max-h-screen"],
+body:not(:has(.gh-hero)) ol[class*="z-100"][class*="max-h-screen"] > li,
+body:not(:has(.gh-hero)) [data-testid*="static-notebook"] {
   display: none !important;
 }
 
@@ -283,24 +271,22 @@ ol[class*="z-100"][class*="max-h-screen"] > li,
    max-width: 100% + height: auto でアスペクト比を維持したまま縮小される
 ------------------------------------------------------- */
 @media screen and (max-width: 900px) {
-  /* チャートのコンテナを画面幅に収める */
-  marimo-vega,
-  .vega-embed {
+  body:not(:has(.gh-hero)) marimo-vega,
+  body:not(:has(.gh-hero)) .vega-embed {
     display: block;
     max-width: 100%;
     overflow: hidden;
   }
 
-  /* SVG / Canvas を親コンテナ幅に縮小（縦横比維持） */
-  marimo-vega svg,
-  .vega-embed svg {
+  body:not(:has(.gh-hero)) marimo-vega svg,
+  body:not(:has(.gh-hero)) .vega-embed svg {
     display: block;
     max-width: 100% !important;
     height: auto !important;
   }
 
-  marimo-vega canvas,
-  .vega-embed canvas {
+  body:not(:has(.gh-hero)) marimo-vega canvas,
+  body:not(:has(.gh-hero)) .vega-embed canvas {
     display: block;
     max-width: 100% !important;
     height: auto !important;
@@ -309,21 +295,34 @@ ol[class*="z-100"][class*="max-h-screen"] > li,
 
 /* 小さい画面での対応 */
 @media screen and (max-width: 768px) {
-  .markdown h3 {
-    font-size: 1.1rem;
+  body:not(:has(.gh-hero)) .markdown h1 {
+    border-radius: 12px;
+    padding: 16px 18px;
   }
 
-  .markdown h4 {
+  body:not(:has(.gh-hero)) .markdown h2 {
+    font-size: 1.2rem;
+  }
+
+  body:not(:has(.gh-hero)) .markdown h3 {
+    font-size: 1.05rem;
+  }
+
+  body:not(:has(.gh-hero)) .markdown h4 {
     font-size: 0.95rem;
   }
 }
 
 @media screen and (max-width: 480px) {
-  .markdown h3 {
+  body:not(:has(.gh-hero)) .markdown h2 {
+    font-size: 1.1rem;
+  }
+
+  body:not(:has(.gh-hero)) .markdown h3 {
     font-size: 0.95rem;
   }
 
-  .markdown h4 {
+  body:not(:has(.gh-hero)) .markdown h4 {
     font-size: 0.85rem;
   }
 }

@@ -55,6 +55,9 @@ dev = [
 where = ["src"]          # src フォルダ以下を探す
 namespaces = false       # 必要に応じて（通常 false でOK）
 
+[tool.setuptools.package-data]
+gamedata = ["assets/icons/*.png"]
+
 # 必要に応じて追加（オプション）
 # [tool.setuptools]
 # package-dir = {"" = "src"}
@@ -64,3 +67,4 @@ watcher_on_save = "autorun"
 
 [tool.marimo.display]
 theme = "system"
+custom_css = ["public/custom.css"]

@@ -34,13 +34,33 @@ async def _():
 def _(g, mo):
     from html import escape as _escape
 
-    def metric_card(value, label, caption="", direction=None, graphic=""):
+    def hw_icon(hw, size=24, display_size=None, alt=""):
+        if not hw or not g.has_icon(str(hw), size=size):
+            return ""
+        return g.get_icon_html(str(hw), size=size, display_size=display_size, alt=alt)
+
+    def hw_badge(hw, label=None, size=24, display_size=None):
+        _text = str(hw if label is None else label)
+        _icon = hw_icon(hw, size=size, display_size=display_size, alt="")
+        return f'<span class="gh-hw-cell">{_icon}<span>{_escape(_text)}</span></span>'
+
+    def hw_table_rows(frame, hw_col="hw", name_col="機種", size=24):
+        _rows = []
+        for _row in frame.to_dicts():
+            _hw = _row.pop(hw_col, None)
+            if name_col in _row:
+                _row[name_col] = mo.Html(hw_badge(_hw, _row[name_col], size=size))
+            _rows.append(_row)
+        return _rows
+
+    def metric_card(value, label, caption="", direction=None, graphic="", caption_html=None):
         _number, _, _unit = str(value).partition(" ")
+        _cap = caption_html if caption_html is not None else _escape(caption)
         return f"""
         <div class="gh-card">
           <div class="gh-label">{_escape(label)}</div>
           <div class="gh-value">{_escape(_number)} <small>{_escape(_unit)}</small></div>
-          <div class="gh-caption {direction or ''}">{_escape(caption)}</div>
+          <div class="gh-caption {direction or ''}">{_cap}</div>
           {graphic}
         </div>"""
 
@@ -90,10 +110,34 @@ def _(g, mo):
         )
         return mo.ui.altair_chart(_styled, **options)
 
-    mo.Html("""
+    _HERO_LINEUP = [
+        ("NS2", "Nintendo Switch2"),
+        ("PS5", "PlayStation5"),
+        ("NSW", "Nintendo Switch"),
+        ("XSX", "Xbox Series X|S"),
+        ("PS4", "PlayStation4"),
+        ("3DS", "Nintendo 3DS"),
+        ("DS", "Nintendo DS"),
+        ("Wii", "Wii"),
+        ("PS2", "PlayStation2"),
+        ("GC", "Nintendo GAMECUBE"),
+        ("GBA", "GAME BOY ADVANCE"),
+        ("GB", "GAME BOY"),
+        ("PS", "PlayStation"),
+        ("SATURN", "SEGA SATURN"),
+        ("DC", "DreamCast"),
+    ]
+    _hero_chips = "".join(
+        f'<span class="gh-hero-icon-chip" title="{_escape(_name)}">{hw_icon(_hw, size=24, display_size=20, alt=_name)}</span>'
+        for _hw, _name in _HERO_LINEUP
+        if g.has_icon(_hw, size=24)
+    )
+
+    mo.Html(f"""
     <div class="gh-hero">
-      <span>JAPAN &nbsp;/&nbsp; HARDWARE SALES &nbsp; · &nbsp; V3.0</span>
+      <span>JAPAN &nbsp;/&nbsp; HARDWARE SALES &nbsp; · &nbsp; V3.1</span>
       <h1>国内ゲーム機販売</h1>
+      <div class="gh-hero-icons" aria-label="収録ゲームハード">{_hero_chips}</div>
       <svg viewBox="0 0 300 110" aria-hidden="true">
         <g fill="none" stroke="#68e4df" opacity=".25">
           <path d="M0 80H60L110 30H300 M30 92H72L122 42H300 M90 95L130 55H300"/>
@@ -112,6 +156,9 @@ def _(g, mo):
     return (
         CHART_ACCENT,
         CHART_RULE,
+        hw_badge,
+        hw_icon,
+        hw_table_rows,
         maker_colors,
         metric_card,
         metric_grid,
@@ -233,6 +280,9 @@ def summary_panel(
     annotations,
     g,
     history,
+    hw_badge,
+    hw_icon,
+    hw_table_rows,
     machine,
     machine_history,
     market_view,
@@ -246,6 +296,8 @@ def summary_panel(
     week,
     weekly_sparkline,
 ):
+    from html import escape as _escape_summary
+
     mo.stop(view.value in ("年別比較", "ライフサイクル/季節", "累計", "イベント検索"))
     if market_view:
         _current = history.filter(pl.col("report_date") == week.value).sort(
@@ -334,6 +386,7 @@ def summary_panel(
             if _total > 0
             else pl.lit(None, dtype=pl.Float64),
         ).select(
+            "hw",
             機種="full_name",
             販売台数="units",
             前週比="wow_label",
@@ -344,10 +397,19 @@ def summary_panel(
             history.group_by("report_date").agg(pl.col("units").sum())
             .sort("report_date").tail(13)["units"].to_list()
         )
-        _leader = ""
+        _leader_html = ""
         _bar = ""
         if _total > 0:
-            _leader = f"首位　{_current['full_name'][0]}　{_current['units'][0] / _total:.1%}"
+            _top_hw = _current["hw"][0]
+            _top_name = _current["full_name"][0]
+            _top_share = _current["units"][0] / _total
+            _leader_html = (
+                f'<span class="gh-leader-caption">'
+                f'<span>首位</span>'
+                f'{hw_badge(_top_hw, _top_name, size=24, display_size=20)}'
+                f'<span>{_top_share:.1%}</span>'
+                f'</span>'
+            )
             _segments = "".join(
                 f'<span style="width:{units/_total:.4%};background:{color}"></span>'
                 for units, color in zip(_current["units"], g.get_hard_colors(_current["hw"].to_list()))
@@ -371,10 +433,15 @@ def summary_panel(
                 ),
                 direction=_dir(_yoy_diff),
             ),
-            metric_card(f"{_current.height} 機種", label="集計機種", caption=_leader, graphic=_bar),
+            metric_card(
+                f"{_current.height} 機種",
+                label="集計機種",
+                caption_html=_leader_html,
+                graphic=_bar,
+            ),
         ]
         _table = mo.ui.table(
-            _sales_table,
+            hw_table_rows(_sales_table, hw_col="hw", name_col="機種", size=24),
             selection=None,
             pagination=False,
             show_column_summaries=False,
@@ -386,6 +453,8 @@ def summary_panel(
         )
     else:
         _row = ranking.filter(pl.col("hw") == machine.value).row(0, named=True)
+        _hw_id = machine.value
+        _maker_name = machine_history["maker_name"].first() or "—"
         _launch_date = machine_history["launch_date"].first()
         _launch_label = (
             f"{_launch_date:%Y/%m/%d}" if _launch_date is not None else "不明"
@@ -394,6 +463,24 @@ def summary_panel(
         _launch_units = (
             f"{_launch['units'].sum():,} 台" if _launch.height else "記録なし"
         )
+        _hw_color = g.get_hard_color(_hw_id)
+        _hw_icon_48 = hw_icon(_hw_id, size=48, alt=_row["full_name"])
+        _icon_block = (
+            f'<div class="gh-hw-icon-frame">{_hw_icon_48}</div>' if _hw_icon_48 else ""
+        )
+        _header_html = mo.Html(f"""
+        <div class="gh-machine-header" style="--hw-color: {_escape_summary(_hw_color)};">
+          {_icon_block}
+          <div class="gh-machine-meta">
+            <div class="gh-machine-title">{_escape_summary(_row['full_name'])}</div>
+            <div class="gh-machine-pills">
+              <span class="gh-machine-pill">メーカー: {_escape_summary(str(_maker_name))}</span>
+              <span class="gh-machine-pill">発売日: {_escape_summary(_launch_label)}</span>
+              <span class="gh-machine-pill">記録期間: {_row['first']:%Y/%m/%d} 〜 {_row['last']:%Y/%m/%d}</span>
+            </div>
+          </div>
+        </div>
+        """)
         _metrics = [
             metric_card(f"{_row['total']:,} 台", label="累計販売台数"),
             metric_card(f"{_row['weeks']:,} 週", label="記録週数"),
@@ -405,14 +492,7 @@ def summary_panel(
                 caption=f"集計対象 {ranking.height} 機種",
             ),
         ]
-        _panel = mo.vstack(
-            [
-                mo.md(
-                    f"**{_row['full_name']}**　発売日　{_launch_label}　記録期間　{_row['first']:%Y/%m/%d} 〜 {_row['last']:%Y/%m/%d}"
-                ),
-                metric_grid(_metrics),
-            ]
-        )
+        _panel = mo.vstack([_header_html, metric_grid(_metrics)])
     mo.Html(f'<div class="gh-detail">{_panel}</div>')
 
 
@@ -1495,6 +1575,7 @@ def seasonality_controls(mo, sales, view):
 @app.cell(hide_code=True)
 def seasonality_lifecycle(
     CHART_ACCENT,
+    CHART_RULE,
     alt,
     heatmap_grain,
     history,
@@ -1549,9 +1630,9 @@ def seasonality_lifecycle(
         .mark_rect()
         .encode(
             x=_hm_x,
-            y=alt.Y("year:O", title="年", sort="descending"),
+            y=alt.Y("year:O", title="年", sort="ascending"),
             color=alt.Color(
-                "units:Q", title="販売台数（台）", scale=alt.Scale(scheme="tealblues")
+                "units:Q", title="販売台数（台）", scale=alt.Scale(scheme="inferno", type="log")
             ),
             tooltip=[
                 alt.Tooltip("year:O", title="年"),
@@ -1580,7 +1661,22 @@ def seasonality_lifecycle(
         .with_columns(nov_dec_share=pl.col("nov_dec_units") / pl.col("annual_units"))
         .sort("year")
     )
-    _conc_chart = sales_chart(
+    _market_ye_conc = (
+        history.filter(pl.col("year") >= 2000)
+        .group_by("year")
+        .agg(
+            annual_units=pl.col("units").sum(),
+            nov_dec_units=pl.col("units").filter(pl.col("month").is_in([11, 12])).sum(),
+        )
+        .filter(pl.col("annual_units") > 0)
+        .with_columns(nov_dec_share=pl.col("nov_dec_units") / pl.col("annual_units"))
+    )
+    _market_avg_share = (
+        float(_market_ye_conc["nov_dec_share"].mean())
+        if not _market_ye_conc.is_empty()
+        else None
+    )
+    _conc_line = (
         alt.Chart(_ye_conc)
         .mark_line(point=True, color=CHART_ACCENT)
         .encode(
@@ -1598,7 +1694,38 @@ def seasonality_lifecycle(
                 alt.Tooltip("annual_units:Q", title="年間販売台数", format=","),
             ],
         )
-        .properties(
+    )
+    _conc_layers = [_conc_line]
+    if _market_avg_share is not None:
+        _avg_label_text = f"市場全体平均（2000年以降）: {_market_avg_share:.1%}"
+        _avg_df = pl.DataFrame(
+            {"avg_share": [_market_avg_share], "label": [_avg_label_text]}
+        )
+        _conc_layers.append(
+            alt.Chart(_avg_df)
+            .mark_rule(strokeDash=[4, 4], color=CHART_RULE, strokeWidth=1.5)
+            .encode(
+                y=alt.Y("avg_share:Q"),
+                tooltip=[alt.Tooltip("label:N", title="基準線")],
+            )
+        )
+        _conc_layers.append(
+            alt.Chart(_avg_df)
+            .mark_text(
+                align="left",
+                baseline="bottom",
+                dy=-4,
+                fontSize=11,
+                color=CHART_RULE,
+            )
+            .encode(
+                x=alt.value(4),
+                y=alt.Y("avg_share:Q"),
+                text="label:N",
+            )
+        )
+    _conc_chart = sales_chart(
+        alt.layer(*_conc_layers).properties(
             width="container",
             height=240,
             title=f"年間販売に占める11〜12月の構成比推移（{_scope_label}）",
@@ -1766,6 +1893,7 @@ def cumulative_plot(
         "hw:N",
         title="機種",
         scale=alt.Scale(domain=_hardware, range=g.get_hard_colors(_hardware)),
+        legend=alt.Legend(offset=32),
     )
     _data = cumulative_rows.join(
         _events, on=["hw", "report_date"], how="left"
@@ -1773,6 +1901,18 @@ def cumulative_plot(
         single_point=pl.len().over("hw") == 1,
         desc=pl.col("desc").fill_null(""),
     )
+    _end_df = (
+        cumulative_rows.sort("index_week")
+        .group_by("hw", maintain_order=True)
+        .last()
+    )
+    _icon_urls = [
+        g.get_icon_data_uri(_hw, size=24) if g.has_icon(_hw, size=24) else None
+        for _hw in _end_df["hw"].to_list()
+    ]
+    _endpoints = _end_df.with_columns(
+        pl.Series("icon_url", _icon_urls, dtype=pl.String)
+    ).filter(pl.col("icon_url").is_not_null())
     _pick = alt.selection_point(
         name="cumulative_target",
         fields=["index_week", "sum_units"],
@@ -1810,9 +1950,14 @@ def cumulative_plot(
         )
         .encode(color=_color, text="note:N")
     )
+    _end_icons = (
+        alt.Chart(_endpoints)
+        .mark_image(width=22, height=22, align="left", dx=4, clip=False)
+        .encode(x=_x, y=_y, url="icon_url:N")
+    )
     _targets = _base.mark_point(opacity=0).encode(tooltip=_tips).add_params(_pick)
     _plot = alt.layer(
-        _curve, _single_points, _vertical, _horizontal, _labels, _targets
+        _curve, _single_points, _vertical, _horizontal, _labels, _end_icons, _targets
     ).properties(
         width="container",
         height=540,
@@ -1832,7 +1977,14 @@ def cumulative_plot(
 
 
 @app.cell(hide_code=True)
-def cumulative_tables(cumulative_chart, cumulative_rows, mo, pl, view):
+def cumulative_tables(
+    cumulative_chart,
+    cumulative_rows,
+    hw_table_rows,
+    mo,
+    pl,
+    view,
+):
     mo.stop(view.value != "累計")
     _target = cumulative_chart.selections.get("cumulative_target", {})
     _weeks = _target.get("index_week", [])
@@ -1852,7 +2004,7 @@ def cumulative_tables(cumulative_chart, cumulative_rows, mo, pl, view):
             how="left",
         )
         .sort(["sum_units", "hw"], descending=[True, False], nulls_last=True)
-        .select(機種="full_name", 累計販売台数="sum_units", 集計末日="report_date")
+        .select("hw", 機種="full_name", 累計販売台数="sum_units", 集計末日="report_date")
     )
     if _target_units is None:
         _reach_title = "### 指定累計台数の到達週"
@@ -1865,13 +2017,13 @@ def cumulative_tables(cumulative_chart, cumulative_rows, mo, pl, view):
             cumulative_rows.filter(pl.col("sum_units") >= _target_units)
             .sort(["index_week", "hw"])
             .unique(subset="hw", keep="first", maintain_order=True)
-            .select(機種="full_name", 相対週数="index_week", 集計末日="report_date")
+            .select("hw", 機種="full_name", 相対週数="index_week", 集計末日="report_date")
         )
         _reach_panel = (
             mo.md("表示範囲内に指定台数以上に達した機種はありません。")
             if _reach_table.is_empty()
             else mo.ui.table(
-                _reach_table,
+                hw_table_rows(_reach_table, hw_col="hw", name_col="機種", size=24),
                 selection=None,
                 pagination=False,
                 show_column_summaries=False,
@@ -1881,7 +2033,7 @@ def cumulative_tables(cumulative_chart, cumulative_rows, mo, pl, view):
         [
             mo.md(f"### 第{_target_week}週の累計販売台数"),
             mo.ui.table(
-                _week_table,
+                hw_table_rows(_week_table, hw_col="hw", name_col="機種", size=24),
                 selection=None,
                 pagination=False,
                 show_column_summaries=False,
@@ -2093,6 +2245,7 @@ def sales_records_controls(mo, sales, view):
 def sales_records(
     alt,
     g,
+    hw_table_rows,
     maker_colors,
     mo,
     pl,
@@ -2174,6 +2327,7 @@ def sales_records(
     )
 
     _lifetime = _lifetime_raw.select(
+        "hw",
         機種名="full_name",
         メーカー名="maker_name",
         累計台数="total",
@@ -2181,7 +2335,7 @@ def sales_records(
         記録週数="weeks",
     )
     _lifetime_table = mo.ui.table(
-        _lifetime,
+        hw_table_rows(_lifetime, hw_col="hw", name_col="機種名", size=24),
         selection=None,
         pagination=False,
         show_column_summaries=False,
@@ -2211,6 +2365,7 @@ def sales_records(
         how="left",
         maintain_order="left",
     ).select(
+        "hw",
         機種名="full_name",
         メーカー名="maker_name",
         年間販売実績="year_units",
@@ -2234,7 +2389,7 @@ def sales_records(
             }
 
         return mo.ui.table(
-            frame,
+            hw_table_rows(frame, hw_col="hw", name_col="機種名", size=24),
             selection=None,
             pagination=False,
             show_column_summaries=False,
@@ -2250,6 +2405,7 @@ def sales_records(
             if _rows.is_empty()
             else _table(
                 _rows.select(
+                    "hw",
                     機種名="full_name",
                     メーカー名="maker_name",
                     年間販売台数="year_units",
