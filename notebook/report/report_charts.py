@@ -12,19 +12,22 @@ import vl_convert as vlc
 WEEKLY_SALES_TREND_2_BEGIN = date(2026, 2, 15)
 WEEKLY_SALES_TREND_2_HW = ["NSW", "PS5", "XSX", "NS2"]
 WEEKLY_SALES_TREND_2_ANNOTATION_LEVEL = 3
-WEEKLY_SALES_TREND_2_YMAX = 75000
+WEEKLY_SALES_TREND_2_YMAX = 90000
 WEEKLY_SALES_TREND_2_PADDING_END = 1
 WEEKLY_SALES_TREND_2_VALUE_LABEL = True
 
 
-def build_weekly_sales_trend_2_chart(report_date: datetime | date) -> alt.TopLevelMixin:
+def build_weekly_sales_trend_2_chart(
+    report_date: datetime | date,
+    ymax: int | None = WEEKLY_SALES_TREND_2_YMAX,
+) -> alt.TopLevelMixin:
     """weekly_report.py の weekly_sales_trend_2 セルおよび SNS カード用のチャートを生成する。"""
     return g.chart_line_sales(
         hw=WEEKLY_SALES_TREND_2_HW,
         begin=WEEKLY_SALES_TREND_2_BEGIN,
         end=report_date,
         annotation_level=WEEKLY_SALES_TREND_2_ANNOTATION_LEVEL,
-        ymax=WEEKLY_SALES_TREND_2_YMAX,
+        ymax=ymax,
         padding_end=WEEKLY_SALES_TREND_2_PADDING_END,
         value_label=WEEKLY_SALES_TREND_2_VALUE_LABEL,
     )
@@ -52,13 +55,14 @@ def save_sns_card_png(
     *,
     theme: str = "edit",
     scale_factor: float = 1.0,
+    ymax: int | None = WEEKLY_SALES_TREND_2_YMAX,
 ) -> Path:
     """SNSカード用PNG画像を vl-convert 経由で直接保存する。"""
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
     with alt.theme.enable(theme):
-        spec = build_weekly_sales_trend_2_chart(report_date).to_dict()
+        spec = build_weekly_sales_trend_2_chart(report_date, ymax=ymax).to_dict()
 
     _apply_clip(spec)
     png_bytes = vlc.vegalite_to_png(spec, scale=scale_factor)
