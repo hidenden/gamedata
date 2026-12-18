@@ -157,3 +157,7 @@ __marimo__/
 
 # 注釈用の自動収集 raw CSV
 /database/annotation/raw/
+
+# バックグラウンド Marimo サーバーの PID / ログ
+/notebook/report/.marimo.pid
+/notebook/report/.marimo.log

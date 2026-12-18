@@ -1,23 +1,62 @@
 # weekly_report のアップデート手順
 
-毎週のレポート更新は、リポジトリルートの `Makefile`（ロジック自動化）と `/weekly-report-update` スキル（AI 記事執筆・ドラフト作成）を組み合わせて行います。
+毎週のレポート更新は、リポジトリルートの `Makefile`（ロジック自動化）と `/weekly-auto`・`/weekly-report-update` スキル（一気通貫準備・AI 記事執筆・ドラフト作成）を組み合わせて行います。
 **記事内容の確認・修正**と**最終の Git マージ・デプロイ確認・X 投稿**は人手で行います。
 
 > **Note:** 集計日は DB（`gamehard_weekly`）の最新 `report_date` から自動取得されるため、事前の日付更新やプレースホルダ作成は不要です。
-> また、ファミ通の週販記事 URL が未確定の状態でも、`make weekly-start` から自動探索で作業を開始できます。
+> また、ファミ通の週販記事 URL が未確定の状態でも、`/weekly-auto` または `make weekly-start` から自動探索で作業を開始できます。
 
 ---
 
-## 全体フロー（4フェーズ）
+## 全体フロー
 
-1. **データ取り込み＆準備**（コマンド1発）: `make weekly-start`（URL 省略で自動探索／`URL=...` 指定も可）
-2. **記事生成＆人手レビュー**（AI + 人手）: `make weekly-edit` → `/weekly-report-update <URL>` → レビュー・修正
-3. **成果物の一括生成**（コマンド1発）: `make weekly-publish`
-4. **最終確認・マージ・広報**（人手）: `commit` / `merge` / `push` → デプロイ確認 → X 投稿
+### おすすめ: エージェント一気通貫フロー（Phase 1〜2 を 1 指示で実行）
+
+1. **準備〜記事ドラフト生成**（チャット 1 指示）: `/weekly-auto`（または `/weekly-auto --now`）
+2. **【人手】記事・メタデータレビュー**: ブラウザで `http://localhost:2718/` と `release_meta.toml` を確認・修正
+3. **成果物の一括生成**（コマンド 1 発）: `make weekly-publish`（終わったら `make weekly-edit-stop`）
+4. **【人手】最終確認・マージ・広報**: `commit` / `merge` / `push` → デプロイ確認 → X 投稿
+
+### ステップ別実行（従来どおり個別に進める場合）
+
+1. **データ取り込み＆準備**: `make weekly-start`（URL 省略で自動探索／`URL=...` 指定も可）
+2. **記事生成＆人手レビュー**: `make weekly-edit`（または `make weekly-edit-bg`）→ `/weekly-report-update` → レビュー・修正
+3. **成果物の一括生成**: `make weekly-publish`
+4. **最終確認・マージ・広報**: `commit` / `merge` / `push` → デプロイ確認 → X 投稿
 
 ---
 
-## Phase 1: データ取り込み＆作業準備
+## 一気通貫モード: `/weekly-auto`（Phase 1〜2 自動実行）
+
+Agent（Antigravity / Codex）のチャット UI で、状況に応じて以下のいずれかを 1 回送信します。
+
+- **木曜 22:00 前に待機開始する場合（デフォルト）**
+  ```text
+  /weekly-auto
+  ```
+- **木曜 22:00 以降や金曜朝に、待たずに今すぐ探索する場合**
+  ```text
+  /weekly-auto --now
+  ```
+- **ファミ通 URL が既にわかっている場合**
+  ```text
+  /weekly-auto https://www.famitsu.com/article/202612/XXXXX
+  ```
+
+特定のトピックを記事に含めたい場合は、続けて 1〜2 行添えます。
+
+### 自動実行される処理
+
+1. `make weekly-start` を実行（事前チェック → URL 自動探索 → DB バックアップ → DB 更新 → `report/YYYYMMDD` ブランチ作成・切替 → `release_meta.toml` 初期化・`source_url` 記録 → ダッシュボード更新）
+2. `make weekly-edit-bg` で Marimo サーバーをバックグラウンド起動（`http://localhost:2718`、既に起動中なら再利用）
+3. `/weekly-report-update` の手順で全 Markdown セルの記事更新、重複削減、文字数・52週予測チェック、`release_meta.toml` のキャプション・X 投稿ドラフト作成を実行
+4. **人手レビューゲートで停止**（`make weekly-publish` や Git `commit / merge / push` は実行せず、変更サマリー・キャプション候補 3 案・X 投稿案を報告）
+
+完了後は Marimo サーバーがそのまま起動しているため、ブラウザで `http://localhost:2718/` を開いてそのまま [Phase 2-3: 【人手】記事とメタデータの確認・修正](#3-人手記事とメタデータの確認修正) へ進めます。
+
+---
+
+## Phase 1: データ取り込み＆作業準備（個別実行する場合）
 
 ### 実行パターン
 
@@ -68,29 +107,36 @@
 
 ## Phase 2: 記事生成 ＆ 人手による確認・修正
 
-### 1. Marimo エディタの起動
+### 1. Marimo エディタの起動（個別実行する場合）
 
-```shell
-make weekly-edit
-```
+- **バックグラウンド起動（推奨・ヘルスチェック付き）**
+  ```shell
+  make weekly-edit-bg
+  ```
+- **フォアグラウンド起動（従来方式）**
+  ```shell
+  make weekly-edit
+  ```
 
-ブラウザで `http://localhost:2718/` が開きます。最新データがグラフや表に反映されていることを確認します。
+ブラウザで `http://localhost:2718/` を開き、最新データがグラフや表に反映されていることを確認します。
 
-### 2. AI による記事・メタデータドラフト生成
+### 2. AI による記事・メタデータドラフト生成（個別実行する場合）
 
-Agent（Antigravity / Codex）のチャット UI で、以下を1回送信します（接続と記事更新、重複表現の削減、`release_meta.toml` のドラフト作成まで一括で実行されます）。
-自動探索で取得した URL は Phase 1 完了時の端末出力、または `notebook/report/release_meta.toml` の `source_url` から確認できます。
+Agent（Antigravity / Codex）のチャット UI で、以下を 1 回送信します（接続と記事更新、重複表現の削減、`release_meta.toml` のドラフト作成まで一括で実行されます）。
 
 ```text
-/weekly-report-update https://www.famitsu.com/article/202612/XXXXX
+/weekly-report-update
 ```
 
-特定のトピックを記事に含めたい場合は、続けて1〜2行添えます。
+> URL を省略した場合、`notebook/report/release_meta.toml` の `source_url`（未設定時は `database/update/logs/` の最新ログ先頭行）から自動でファミ通記事 URL を読み取ります。別 URL を指定したい場合は `/weekly-report-update https://www.famitsu.com/article/...` のように明示できます。
+
+特定のトピックを記事に含めたい場合は、続けて 1〜2 行添えます。
 
 ### 3. 【人手】記事とメタデータの確認・修正
 
-1. ブラウザ上の `weekly_report.py` で生成された全記事をレビューし、必要に応じてブラウザ上または AI への追加指示で修正・保存します。
+1. ブラウザ上の `weekly_report.py`（`http://localhost:2718/`）で生成された全記事をレビューし、必要に応じてブラウザ上または AI への追加指示で修正・保存します。
 2. `notebook/report/release_meta.toml` を開き、AI がドラフトした `caption`（10〜15文字前後）と `x_post`（X 投稿本文）を確認・編集します。
+3. バックグラウンドで起動した Marimo サーバーは、レビュー完了後に `make weekly-edit-stop` で停止できます。
 
 ---
 
@@ -121,7 +167,7 @@ make weekly-publish
 
 ### 2. マージとデプロイ
 
-以下の順で2回マージ＆push します。
+以下の順で 2 回マージ＆push します。
 
 - `report/YYYYMMDD` → `master` へマージ & push
 - `master` → `pub` へマージ & push
@@ -138,6 +184,10 @@ make weekly-publish
 
 ## 補足・チートシート
 
+- **バックグラウンド Marimo サーバーの管理**:
+  - 起動（既に起動中なら再利用）: `make weekly-edit-bg`
+  - 状態確認: `uv run notebook/report/weekly_edit.py status`
+  - 停止: `make weekly-edit-stop`
 - **DB の手動バックアップ・リストア**:
   - バックアップ作成: `make db-backup`
   - 最新バックアップから復元（復元前に現在 DB の退避コピーも自動作成）: `make db-restore`

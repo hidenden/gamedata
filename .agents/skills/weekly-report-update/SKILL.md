@@ -17,7 +17,11 @@ Use the `marimo-pair` skill to connect to an existing live Marimo session for `n
 
 ## Editorial workflow
 
-1. If the user provides a Famitsu weekly sales article URL (for example `https://www.famitsu.com/article/...`), inspect it as background context (software rankings, notable releases, hardware model breakdown) without copying its phrasing verbatim. Also honor any extra analysis topics the user requests for the week.
+1. Determine the Famitsu weekly sales article URL for background context:
+   - If the user explicitly provides a URL (for example `https://www.famitsu.com/article/...`), use it.
+   - Otherwise, check `source_url` in `notebook/report/release_meta.toml`.
+   - If `source_url` is empty, fall back to the first line of the newest `YYYYMMDD.log` file in `database/update/logs/`.
+   - Inspect that article as background context (software rankings, notable releases, hardware model breakdown) without copying its phrasing verbatim. Also honor any extra analysis topics the user requests for the week.
 2. Obtain `md_summaries` from the live notebook. Treat each item's `description` as the required scope of its Markdown cell and its `calc_cells` as primary evidence.
 3. Inspect the relevant calculation cells and any other notebook data needed to make the prose accurate. Update the specified Markdown cells, or all cells described by `md_summaries` when the user requests a full update (or simply invokes the skill with a Famitsu URL).
 4. Match the existing Japanese wording, level of detail, and section structure unless the user asks for a different editorial direction. Ground factual claims in the live data. Web research is allowed when background context is useful.
@@ -40,7 +44,7 @@ After the notebook prose is updated, draft metadata for the user's review:
 
 1. Propose **3 one-line caption candidates** (around 10–15 Japanese characters each) summarizing the week's main headline.
 2. Draft the **X post body** summarizing the week's report, and verify that the full post (header + body + URL) fits within X's 280 weighted-character limit using `notebook/report/pub_marimo.py` (`format_x_post_block` and `calc_x_weighted_length`).
-3. Write the recommended caption and X post draft into `notebook/report/release_meta.toml` (leaving `date = ""` unless the user requested a specific past date) so the user can review and edit them directly before running `make weekly-publish`.
+3. Write the recommended caption and X post draft into `notebook/report/release_meta.toml` (leaving `date = ""` unless the user requested a specific past date, and preserving any existing `source_url` value) so the user can review and edit them directly before running `make weekly-publish`.
 
 ## Boundaries and handoff
 

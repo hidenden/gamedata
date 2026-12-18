@@ -1,9 +1,11 @@
-.PHONY: help weekly-start weekly-edit weekly-publish dashboard db-backup db-restore test
+.PHONY: help weekly-start weekly-edit weekly-edit-bg weekly-edit-stop weekly-publish dashboard db-backup db-restore test
 
 help:
 	@echo "Weekly report workflow targets:"
 	@echo "  make weekly-start [URL=<famitsu_url>] [ARGS=...]  Update DB (auto-discover URL if omitted), create report/YYYYMMDD branch, rebuild dashboard"
-	@echo "  make weekly-edit                                  Launch Marimo editor for weekly_report.py"
+	@echo "  make weekly-edit                                  Launch Marimo editor (foreground) for weekly_report.py"
+	@echo "  make weekly-edit-bg                               Start Marimo editor in background and wait until ready"
+	@echo "  make weekly-edit-stop                             Stop the background Marimo editor"
 	@echo "  make weekly-publish                               Generate PNG + HTML, update index.html & post_memo.txt"
 	@echo "  make dashboard                                    Build dashboard artifacts only"
 	@echo "  make db-backup                                    Create an online backup of GAMEHARD_DB"
@@ -19,6 +21,12 @@ endif
 
 weekly-edit:
 	cd notebook/report && uv run marimo edit --no-token --no-sandbox weekly_report.py
+
+weekly-edit-bg:
+	uv run notebook/report/weekly_edit.py start
+
+weekly-edit-stop:
+	uv run notebook/report/weekly_edit.py stop
 
 weekly-publish:
 	uv run notebook/report/pub_marimo.py
