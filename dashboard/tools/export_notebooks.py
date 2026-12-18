@@ -257,25 +257,23 @@ def _build_gate_body(title: str, entry_src: str, preloads: list[str]) -> str:
         ensure_ascii=True,
     ).replace("</", "<\\/")
     return f"""\
-    <div id="gh-pc-gate" role="region" aria-label="PCブラウザ推奨のご案内">
+    <div id="gh-pc-gate" role="region" aria-label="PC・タブレット推奨のご案内">
       <div class="gh-pc-gate-card">
         <div class="gh-pc-gate-hero">
-          <span class="gh-pc-gate-badge">DESKTOP RECOMMENDED</span>
+          <span class="gh-pc-gate-badge">PC / TABLET RECOMMENDED</span>
           <h1 class="gh-pc-gate-title">{escaped_title}</h1>
         </div>
         <div class="gh-pc-gate-body">
-          <h2 class="gh-pc-gate-heading">PCブラウザでの閲覧を推奨しています</h2>
+          <h2 class="gh-pc-gate-heading">PC・タブレットでの閲覧を推奨しています</h2>
           <p class="gh-pc-gate-lead">
-            このダッシュボードは、グラフの範囲ドラッグやクリック選択などのマウス操作・広い画面表示を前提としており、ブラウザ上で分析プログラム（Python / WebAssembly）を直接実行します。
+            このダッシュボードは広い画面表示を前提としており、ブラウザ上で分析プログラム（Python / WebAssembly）を直接実行します。
           </p>
           <ul class="gh-pc-gate-list">
-            <li>スマートフォンやタブレットでは表示崩れや操作制限が発生します。</li>
+            <li>スマートフォンの狭い画面では表示崩れや操作制限が発生します。</li>
             <li>初回読み込みに時間がかかり、端末によってはブラウザが終了する場合があります。</li>
             <li>スマホでの閲覧には、軽量な静的HTMLの「週販レポート一覧」をおすすめします。</li>
           </ul>
-          <p id="gh-pc-gate-window-hint" class="gh-pc-gate-window-hint" hidden>
-            PC・Macをご利用の場合は、ブラウザのウィンドウ幅を768px以上に広げるとそのままダッシュボードが開きます。
-          </p>
+          <p id="gh-pc-gate-window-hint" class="gh-pc-gate-window-hint" hidden></p>
           <div class="gh-pc-gate-actions">
             <a class="gh-pc-gate-btn gh-pc-gate-primary" href="/">週販レポート一覧を見る（スマホ対応）</a>
             <button id="gh-pc-gate-continue" class="gh-pc-gate-btn gh-pc-gate-secondary" type="button">
@@ -310,9 +308,10 @@ def _build_gate_body(title: str, entry_src: str, preloads: list[str]) -> str:
 
         const touchQuery = window.matchMedia("(hover: none) and (pointer: coarse)");
         const narrowQuery = window.matchMedia("(max-width: 767px)");
-        const isTouchPrimary = touchQuery.matches;
-        const isNarrow = narrowQuery.matches;
-        const shouldGate = forceGate || (!forceOpen && !allowStored && (isTouchPrimary || isNarrow));
+        const shortQuery = window.matchMedia("(max-height: 500px)");
+        const isSmallViewport = () =>
+          narrowQuery.matches || (touchQuery.matches && shortQuery.matches);
+        const shouldGate = forceGate || (!forceOpen && !allowStored && isSmallViewport());
 
         let booting = false;
         function bootMarimo(fromButton) {{
@@ -367,8 +366,16 @@ def _build_gate_body(title: str, entry_src: str, preloads: list[str]) -> str:
         }}
 
         document.documentElement.classList.add("gh-gate-active");
-        if (windowHint && isNarrow && !isTouchPrimary && !forceGate) {{
-          windowHint.hidden = false;
+        if (windowHint && !forceGate && narrowQuery.matches) {{
+          if (!touchQuery.matches) {{
+            windowHint.textContent =
+              "PC・Macをご利用の場合は、ブラウザのウィンドウ幅を768px以上に広げるとそのままダッシュボードが開きます。";
+            windowHint.hidden = false;
+          }} else if (!shortQuery.matches) {{
+            windowHint.textContent =
+              "小型タブレット（縦向き）や分割表示をご利用の場合は、端末を横向きにするか表示幅を広げるとそのまま開きます。";
+            windowHint.hidden = false;
+          }}
         }}
 
         if (continueBtn) {{
@@ -382,12 +389,18 @@ def _build_gate_body(title: str, entry_src: str, preloads: list[str]) -> str:
           }});
         }}
 
-        if (!forceGate && !isTouchPrimary && typeof narrowQuery.addEventListener === "function") {{
-          narrowQuery.addEventListener("change", (ev) => {{
-            if (!ev.matches && !touchQuery.matches) {{
+        if (!forceGate) {{
+          const onViewportChange = () => {{
+            if (!isSmallViewport()) {{
               bootMarimo(false);
             }}
-          }});
+          }};
+          if (typeof narrowQuery.addEventListener === "function") {{
+            narrowQuery.addEventListener("change", onViewportChange);
+          }}
+          if (typeof shortQuery.addEventListener === "function") {{
+            shortQuery.addEventListener("change", onViewportChange);
+          }}
         }}
       }})();
     </script>

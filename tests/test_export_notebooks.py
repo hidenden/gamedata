@@ -49,7 +49,8 @@ def test_inject_pc_gate_defers_entry_and_preloads():
     assert 'id="gh-pc-gate-script"' in result
     assert 'href="/"' in result
     assert 'id="gh-pc-gate-continue"' in result
-    assert "PCブラウザでの閲覧を推奨しています" in result
+    assert "PC・タブレットでの閲覧を推奨しています" in result
+    assert "(max-height: 500px)" in result
 
     # 元のマウント設定とスタイルシートは保持される
     assert "__MARIMO_MOUNT_CONFIG__" in result

@@ -557,7 +557,7 @@ def monthly_overview(alt, g, mo, pl, sales_chart, scope, view):
         _body = mo.vstack(
             [
                 mo.md(
-                    "横にスクロールして過去へ移動し、調べたい月をドラッグすると下に週販が表示されます。"
+                    "横にスクロールして過去へ移動し、調べたい月をドラッグするか、下の「週販の表示期間」から選ぶと週販が表示されます。"
                 ),
                 mo.vstack([month_chart])
                 .style({"width": "max-content", "direction": "ltr"})
@@ -567,6 +567,69 @@ def monthly_overview(alt, g, mo, pl, sales_chart, scope, view):
     _section = mo.vstack([mo.md("### 月間販売台数"), _body])
     mo.Html(f'<div class="gh-section">{_section}</div>')
     return (month_chart,)
+
+
+@app.cell(hide_code=True)
+def weekly_period_controls(mo, scope, view):
+    mo.stop(view.value in ("年別比較", "ライフサイクル/季節", "累計", "イベント検索"))
+    _available_months = (
+        scope["report_date"]
+        .dt.strftime("%Y-%m")
+        .unique()
+        .sort(descending=True)
+        .to_list()
+    )
+    mo.stop(not _available_months)
+    _default_end = _available_months[0]
+    _default_start = _available_months[min(5, len(_available_months) - 1)]
+    weekly_period_preset = mo.ui.dropdown(
+        [
+            "グラフ選択（未選択時は直近13週）",
+            "直近3ヶ月",
+            "直近6ヶ月",
+            "直近1年",
+            "直近2年",
+            "開始・終了月を指定",
+        ],
+        value="グラフ選択（未選択時は直近13週）",
+        allow_select_none=False,
+        label="週販の表示期間",
+    )
+    weekly_start_month = mo.ui.dropdown(
+        _available_months,
+        value=_default_start,
+        searchable=True,
+        allow_select_none=False,
+        label="開始月",
+    )
+    weekly_end_month = mo.ui.dropdown(
+        _available_months,
+        value=_default_end,
+        searchable=True,
+        allow_select_none=False,
+        label="終了月",
+    )
+    weekly_period_preset
+    return weekly_end_month, weekly_period_preset, weekly_start_month
+
+
+@app.cell(hide_code=True)
+def weekly_custom_range(
+    mo,
+    view,
+    weekly_end_month,
+    weekly_period_preset,
+    weekly_start_month,
+):
+    mo.stop(view.value in ("年別比較", "ライフサイクル/季節", "累計", "イベント検索"))
+    mo.stop(weekly_period_preset.value != "開始・終了月を指定")
+    mo.hstack(
+        [weekly_start_month, weekly_end_month],
+        wrap=True,
+        justify="start",
+        align="end",
+        gap=2,
+    )
 
 
 @app.cell(hide_code=True)
@@ -604,20 +667,45 @@ def weekly_ma_controls(mo):
 
 
 @app.cell(hide_code=True)
-def weekly_detail_window(g, mo, month_chart, pl, scope):
-    _selected = month_chart.value
-    mo.stop(
-        _selected.is_empty() and month_chart.selections.get("months", {}).get("period"),
-        mo.md("選択した月に販売記録がありません。"),
-    )
-    if _selected.is_empty():
-        _weeks = scope["report_date"].unique().sort().tail(13)
-        _rows = scope.filter(pl.col("report_date").is_in(_weeks.to_list()))
-        _label = f"直近{len(_weeks)}週"
+def weekly_detail_window(
+    g,
+    mo,
+    month_chart,
+    pl,
+    scope,
+    weekly_end_month,
+    weekly_period_preset,
+    weekly_start_month,
+):
+    _preset = weekly_period_preset.value
+    _preset_months = {"直近3ヶ月": 3, "直近6ヶ月": 6, "直近1年": 12, "直近2年": 24}
+
+    if _preset == "グラフ選択（未選択時は直近13週）":
+        _selected = month_chart.value
+        mo.stop(
+            _selected.is_empty() and month_chart.selections.get("months", {}).get("period"),
+            mo.md("選択した月に販売記録がありません。"),
+        )
+        if _selected.is_empty():
+            _weeks = scope["report_date"].unique().sort().tail(13)
+            _rows = scope.filter(pl.col("report_date").is_in(_weeks.to_list()))
+            _label = f"直近{len(_weeks)}週"
+        else:
+            _months = _selected["period"].to_list()
+            _rows = scope.filter(pl.col("report_date").dt.strftime("%Y-%m").is_in(_months))
+            _label = " 〜 ".join(dict.fromkeys([min(_months), max(_months)]))
+    elif _preset in _preset_months:
+        _all_months = scope["report_date"].dt.strftime("%Y-%m").unique().sort().to_list()
+        _picked = _all_months[-_preset_months[_preset] :]
+        _rows = scope.filter(pl.col("report_date").dt.strftime("%Y-%m").is_in(_picked))
+        _span = " 〜 ".join(dict.fromkeys([_picked[0], _picked[-1]]))
+        _label = f"{_preset}（{_span}）"
     else:
-        _months = _selected["period"].to_list()
-        _rows = scope.filter(pl.col("report_date").dt.strftime("%Y-%m").is_in(_months))
-        _label = " 〜 ".join(dict.fromkeys([min(_months), max(_months)]))
+        _lo, _hi = sorted([weekly_start_month.value, weekly_end_month.value])
+        _ym = pl.col("report_date").dt.strftime("%Y-%m")
+        _rows = scope.filter((_ym >= _lo) & (_ym <= _hi))
+        mo.stop(_rows.is_empty(), mo.md("指定した期間に販売記録がありません。"))
+        _label = " 〜 ".join(dict.fromkeys([_lo, _hi]))
 
     detail_begin = _rows["report_date"].min()
     detail_end = _rows["report_date"].max()
@@ -1069,6 +1157,18 @@ def compare_controls(
     year_chart = sales_chart(
         _overview, chart_selection=False, legend_selection=False
     )
+    _year_options = dict(
+        zip(
+            _annual["period_label"].reverse().to_list(),
+            _annual["period_year"].reverse().to_list(),
+            strict=True,
+        )
+    )
+    compare_years_select = mo.ui.multiselect(
+        _year_options,
+        value=[],
+        label=f"比較する{_period_title}を直接選ぶ（空欄時はグラフ選択／直近3{_period_title}）",
+    )
     grain = mo.ui.radio(
         ["週間", "月間", "四半期", "年間"], value="週間", inline=True, label="集計単位"
     )
@@ -1078,13 +1178,14 @@ def compare_controls(
                 f"### {machine_history['full_name'][0]} の{'会計年度別' if _is_fy else '年間'}販売台数"
             ),
             mo.md(
-                "棒をクリックして比較する年を追加・解除できます。濃い色の棒が選択中です。"
+                "棒をタップ／クリックするか、下の選択欄から比較する年を選べます。濃い色の棒が選択中です。"
             ),
             year_chart,
+            compare_years_select,
             grain,
         ]
     )
-    return grain, initial_years, year_chart
+    return compare_years_select, grain, initial_years, year_chart
 
 
 @app.cell(hide_code=True)
@@ -1100,6 +1201,7 @@ def comparison(
     annotations,
     compare_annotation_level,
     compare_calendar_mode,
+    compare_years_select,
     date,
     grain,
     initial_years,
@@ -1114,12 +1216,13 @@ def comparison(
     _year_col = "fiscal_year" if _is_fy else "year"
     _period_title = "会計年度" if _is_fy else "年"
 
-    # 初回描画時は Vega の初期選択を使い、操作後は空の選択もそのまま反映する。
-    _years = (
-        year_chart.value["period_year"].to_list()
-        if "comparison_years" in year_chart.selections
-        else initial_years
-    )
+    # 直接選択があれば優先し、未指定時はグラフ選択（初回は直近3年）を使う。
+    if compare_years_select.value:
+        _years = sorted(int(y) for y in compare_years_select.value)
+    elif "comparison_years" in year_chart.selections:
+        _years = year_chart.value["period_year"].to_list()
+    else:
+        _years = initial_years
     mo.stop(not _years, mo.md("上の棒グラフから比較する年を選んでください。"))
     _rows = (
         machine_history.filter(pl.col(_year_col).is_in(_years))
@@ -1821,7 +1924,14 @@ def cumulative_widgets(mo, pl, sales):
         show_value=True,
         label="表示週の最大値",
     )
-    return cumulative_machines, cumulative_max_week
+    cumulative_target_week = mo.ui.number(
+        start=0,
+        stop=600,
+        step=1,
+        value=0,
+        label="比較する発売後週数（0でグラフ選択）",
+    )
+    return cumulative_machines, cumulative_max_week, cumulative_target_week
 
 
 @app.cell(hide_code=True)
@@ -1829,6 +1939,7 @@ def cumulative_controls(
     cumulative_annotation_level,
     cumulative_machines,
     cumulative_max_week,
+    cumulative_target_week,
     mo,
     view,
 ):
@@ -1838,7 +1949,7 @@ def cumulative_controls(
             mo.md("### 発売からの累計販売台数"),
             cumulative_machines,
             mo.hstack(
-                [cumulative_max_week, cumulative_annotation_level],
+                [cumulative_max_week, cumulative_target_week, cumulative_annotation_level],
                 wrap=True,
                 justify="start",
                 gap=2,
@@ -1855,6 +1966,7 @@ def cumulative_plot(
     cumulative_annotation_level,
     cumulative_machines,
     cumulative_max_week,
+    cumulative_target_week,
     g,
     history,
     mo,
@@ -1959,9 +2071,16 @@ def cumulative_plot(
         .encode(x=_x, y=_y, url="icon_url:N")
     )
     _targets = _base.mark_point(opacity=0).encode(tooltip=_tips).add_params(_pick)
-    _plot = alt.layer(
-        _curve, _single_points, _vertical, _horizontal, _labels, _end_icons, _targets
-    ).properties(
+    _manual_week = int(cumulative_target_week.value) if cumulative_target_week.value else 0
+    _layers = [_curve, _single_points, _vertical, _horizontal, _labels, _end_icons, _targets]
+    if _manual_week > 0:
+        _manual_guide = (
+            alt.Chart(pl.DataFrame({"index_week": [_manual_week]}))
+            .mark_rule(strokeDash=[4, 3], color=CHART_RULE, strokeWidth=1.5)
+            .encode(x=_x)
+        )
+        _layers.append(_manual_guide)
+    _plot = alt.layer(*_layers).properties(
         width="container",
         height=540,
     )
@@ -1971,7 +2090,7 @@ def cumulative_plot(
     mo.vstack(
         [
             mo.md(
-                "グラフ内をクリックすると最寄りの実績点にガイド線が付きます。もう一度クリックすると解除します。"
+                "グラフ内をタップ／クリックするか、上の「比較する発売後週数」を入力するとガイド線と下の比較表が更新されます。"
             ),
             cumulative_chart,
         ]
@@ -1983,18 +2102,27 @@ def cumulative_plot(
 def cumulative_tables(
     cumulative_chart,
     cumulative_rows,
+    cumulative_target_week,
     hw_table_rows,
     mo,
     pl,
     view,
 ):
     mo.stop(view.value != "累計")
-    _target = cumulative_chart.selections.get("cumulative_target", {})
-    _weeks = _target.get("index_week", [])
-    _units = _target.get("sum_units", [])
-    _first_week = cumulative_rows.filter(pl.col("index_week") == 1)
-    _target_week = int(_weeks[0]) if _weeks else 1
-    _target_units = int(_units[0]) if _units else _first_week["sum_units"].max()
+    _manual_week = int(cumulative_target_week.value) if cumulative_target_week.value else 0
+    if _manual_week > 0:
+        _target_week = _manual_week
+        _at_week = cumulative_rows.filter(pl.col("index_week") == _target_week)
+        _target_units = (
+            int(_at_week["sum_units"].max()) if not _at_week.is_empty() else None
+        )
+    else:
+        _target = cumulative_chart.selections.get("cumulative_target", {})
+        _weeks = _target.get("index_week", [])
+        _units = _target.get("sum_units", [])
+        _first_week = cumulative_rows.filter(pl.col("index_week") == 1)
+        _target_week = int(_weeks[0]) if _weeks else 1
+        _target_units = int(_units[0]) if _units else _first_week["sum_units"].max()
 
     _week_table = (
         cumulative_rows.select("hw", "full_name")
@@ -2012,7 +2140,7 @@ def cumulative_tables(
     if _target_units is None:
         _reach_title = "### 指定累計台数の到達週"
         _reach_panel = mo.md(
-            "表示中の機種に第1週の記録がありません。グラフ上の実績点を選んでください。"
+            f"表示中の機種に第{_target_week}週の記録がありません。週数を変更するかグラフ上の実績点を選んでください。"
         )
     else:
         _reach_title = f"### {_target_units:,} 台以上に達した週"
@@ -2546,6 +2674,16 @@ def maker_share_control(
         width=max(400, len(_years) * (64 if _is_fy else 54)),
         height=255,
     )
+    _year_options = {"グラフ選択（既定: 最新年）": None}
+    for _y in reversed(_years):
+        _year_options[f"FY{_y}" if _is_fy else f"{_y}年"] = _y
+    maker_year_select = mo.ui.dropdown(
+        _year_options,
+        value="グラフ選択（既定: 最新年）",
+        searchable=True,
+        allow_select_none=False,
+        label=f"表示する{_axis_title}を直接選ぶ",
+    )
     maker_timeline = sales_chart(
         _overview, chart_selection=False, legend_selection=False
     )
@@ -2553,14 +2691,20 @@ def maker_share_control(
         [
             mo.md(f"### メーカー別の{'会計年度別' if _is_fy else '年間'}販売台数"),
             mo.md(
-                "グラフを横にスクロールし、年をクリックすると下のシェアと販売内訳が切り替わります。"
+                "グラフを横にスクロールして年をタップ／クリックするか、下の選択欄から切り替えます。"
             ),
             mo.vstack([maker_timeline])
             .style({"width": "max-content", "direction": "ltr"})
             .style({"max-width": "100%", "overflow-x": "auto", "direction": "rtl"}),
+            maker_year_select,
         ]
     )
-    return default_maker_year, maker_timeline, maker_yearly_sales
+    return (
+        default_maker_year,
+        maker_timeline,
+        maker_year_select,
+        maker_yearly_sales,
+    )
 
 
 @app.cell(hide_code=True)
@@ -2571,6 +2715,7 @@ def maker_share_charts(
     maker_calendar_mode,
     maker_colors,
     maker_timeline,
+    maker_year_select,
     maker_yearly_sales,
     mo,
     pl,
@@ -2579,8 +2724,11 @@ def maker_share_charts(
 ):
     _is_fy = maker_calendar_mode.value == "会計年度（4〜3月）"
     _year_col = "fiscal_year" if _is_fy else "year"
-    _years = maker_timeline.selections.get("maker_year", {}).get("period_year", [])
-    _year = int(_years[0]) if _years else default_maker_year
+    if maker_year_select.value is not None:
+        _year = int(maker_year_select.value)
+    else:
+        _years = maker_timeline.selections.get("maker_year", {}).get("period_year", [])
+        _year = int(_years[0]) if _years else default_maker_year
     _year_title = f"FY{_year}" if _is_fy else f"{_year}年"
     _heading = mo.md(f"### {_year_title}のメーカーシェア")
     _data = (
@@ -2675,46 +2823,44 @@ def maker_share_charts(
     _caption = (
         mo.md(f"{_latest:%Y/%m/%d} 集計分まで") if _year == _latest_period else None
     )
+    _maker_pie_ui = sales_chart(
+        _maker_pie, chart_selection=False, legend_selection=False
+    )
+    _maker_table_ui = mo.ui.table(
+        _maker_table,
+        selection=None,
+        pagination=False,
+        show_column_summaries=False,
+        show_data_types=False,
+        format_mapping={"販売台数": "{:,}", "シェア": "{:.1%}"},
+    )
+    _hw_pie_ui = sales_chart(
+        _hw_pie, chart_selection=False, legend_selection=False
+    )
+    _hw_table_ui = mo.ui.table(
+        _hw_table,
+        selection=None,
+        pagination=False,
+        show_column_summaries=False,
+        show_data_types=False,
+        format_mapping={"販売台数": "{:,}", "シェア": "{:.1%}"},
+    )
     mo.vstack(
         [
             _heading,
             *([_caption] if _caption is not None else []),
-            mo.hstack(
-                [
-                    sales_chart(
-                        _maker_pie, chart_selection=False, legend_selection=False
-                    ),
-                    mo.ui.table(
-                        _maker_table,
-                        selection=None,
-                        pagination=False,
-                        show_column_summaries=False,
-                        show_data_types=False,
-                        format_mapping={"販売台数": "{:,}", "シェア": "{:.1%}"},
-                    ),
-                ],
-                widths=[1, 1],
-                align="start",
-                gap=2,
+            mo.Html(
+                f'<div class="gh-share-pair">'
+                f'<div class="gh-share-chart">{_maker_pie_ui}</div>'
+                f'<div class="gh-share-table">{_maker_table_ui}</div>'
+                f"</div>"
             ),
             mo.md(f"#### {_year_title}の機種別シェア"),
-            mo.hstack(
-                [
-                    sales_chart(
-                        _hw_pie, chart_selection=False, legend_selection=False
-                    ),
-                    mo.ui.table(
-                        _hw_table,
-                        selection=None,
-                        pagination=False,
-                        show_column_summaries=False,
-                        show_data_types=False,
-                        format_mapping={"販売台数": "{:,}", "シェア": "{:.1%}"},
-                    ),
-                ],
-                widths=[1, 1],
-                align="start",
-                gap=2,
+            mo.Html(
+                f'<div class="gh-share-pair">'
+                f'<div class="gh-share-chart">{_hw_pie_ui}</div>'
+                f'<div class="gh-share-table">{_hw_table_ui}</div>'
+                f"</div>"
             ),
         ]
     )
