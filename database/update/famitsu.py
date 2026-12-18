@@ -16,6 +16,12 @@ from cachecontrol.heuristics import LastModified
 from kanjize import kanji2number
 import sqlite3
 
+_UPDATE_DIR = Path(__file__).resolve().parent
+if str(_UPDATE_DIR) not in sys.path:
+    sys.path.insert(0, str(_UPDATE_DIR))
+
+import db_backup  # noqa: E402
+
 
 # ファミ通のハードウェア売上ページから、今週のハード売上リストと集計期間を取得する
 def get_famitsu_hwsales_page(url: str) -> Tuple[List[str], List[str]]:
@@ -119,15 +125,42 @@ def normalize_hw_units(hard_sales: List[List[str]]) -> List[List[str]]:
     }
 
     normalized_sales = {}
+    unknown_hardware = []
     for hw, units in hard_sales:
         hw_name = HW_MAP.get(hw)
+        if hw_name is None:
+            unknown_hardware.append(hw)
+            continue
+        if not isinstance(units, int) or isinstance(units, bool) or units < 0:
+            raise ValueError(f"Invalid weekly sales units for {hw!r}: {units!r}")
         normalized_sales[hw_name] = normalized_sales.get(hw_name, 0) + units
+
+    if unknown_hardware:
+        raise ValueError(
+            f"Unknown hardware name(s) in Famitsu data: {', '.join(repr(h) for h in unknown_hardware)}"
+        )
 
     normalized_list = []
     for hw, units in normalized_sales.items():
         normalized_list.append([hw, units])
 
     return normalized_list
+
+
+def validate_new_records(new_records: List) -> None:
+    """DB 登録前の正規化済みレコードを検証する。"""
+    if not new_records:
+        raise ValueError("No hardware sales records extracted from Famitsu page.")
+    for record in new_records:
+        if len(record) != 5:
+            raise ValueError(f"Invalid record length (expected 5): {record!r}")
+        _, _, period_date, hw, units = record
+        if not hw:
+            raise ValueError(f"Empty hardware identifier in record: {record!r}")
+        if not isinstance(period_date, int) or period_date <= 0:
+            raise ValueError(f"Invalid period_date in record: {record!r}")
+        if not isinstance(units, int) or isinstance(units, bool) or units < 0:
+            raise ValueError(f"Invalid units in record: {record!r}")
 
 
 def extract_date_range(date_strings: List[str]) -> Tuple[datetime, datetime]:
@@ -243,6 +276,7 @@ def famitsu_main(
     target_url: str,
     dry_run: bool = False,
     log_path: str | None = None,
+    backup: bool = True,
 ) -> None:
     """
     Main function to process Famitsu hardware sales data and optionally insert it into the database.
@@ -252,6 +286,7 @@ def famitsu_main(
         target_url (str): URL of the Famitsu hardware sales page.
         dry_run (bool, optional): If True, only print the data to be inserted without modifying the database. Defaults to False.
         log_path (str | None, optional): Output path for the fetched source text. Defaults to logs/YYYYMMDD.log using the reporting period end date.
+        backup (bool, optional): If True and committing to an existing DB file, create an online backup first. Defaults to True.
 
     Returns:
         None
@@ -283,12 +318,17 @@ def famitsu_main(
         ]
         for sales_line in normalized_list
     ]
+    validate_new_records(new_record)
 
     if dry_run:
         print("Dry run mode: Data to be inserted:")
         for record in new_record:
             print(record)
         return
+
+    if backup and Path(db_path).is_file():
+        backup_path = db_backup.create_backup(db_path)
+        print(f"Database backup created: {backup_path}")
 
     upsert_to_database(db_path, new_record)
 
@@ -305,6 +345,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Process Famitsu hardware sales data.")
     parser.add_argument(
         "-c", "--commit", action="store_true", help="Commit changes to the database."
+    )
+    parser.add_argument(
+        "--no-backup",
+        action="store_true",
+        help="Skip creating an automatic SQLite backup before committing.",
     )
     parser.add_argument(
         "-l",
@@ -332,5 +377,6 @@ if __name__ == "__main__":
         target_url=target_url,
         dry_run=dry_run,
         log_path=args.log,
+        backup=not args.no_backup,
     )
     sys.exit(0)
