@@ -37,10 +37,12 @@ def load_release_meta(meta_path: str | Path | None = None) -> dict[str, str]:
 
     caption = str(raw.get("caption", "")).strip()
     x_post = str(raw.get("x_post", "")).strip()
+    source_url = str(raw.get("source_url", "")).strip()
     return {
         "date": date_str,
         "caption": caption,
         "x_post": x_post,
+        "source_url": source_url,
     }
 
 

@@ -98,3 +98,50 @@ def test_log_failure_reports_to_stderr_and_continues_database_update(
     assert "Source log written" not in captured.out
     assert not (tmp_path / "logs").exists()
     assert updates == [[["2026-09-06_NS2", "2026-09-06", 7, "NS2", 24281]]]
+
+
+def test_normalize_hw_units_rejects_unknown_hardware_and_negative_units():
+    import pytest
+
+    with pytest.raises(ValueError, match="Unknown hardware"):
+        famitsu.normalize_hw_units([["Switch3", 1000]])
+
+    with pytest.raises(ValueError, match="Invalid weekly sales units"):
+        famitsu.normalize_hw_units([["Switch2", -5]])
+
+
+def test_famitsu_main_creates_backup_before_commit(monkeypatch, tmp_path):
+    import sqlite3
+
+    db_path = tmp_path / "gamehard.db"
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "CREATE TABLE gamehard_weekly (id TEXT PRIMARY KEY, report_date TEXT, period_date INT, hw TEXT, units INT)"
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "logs").mkdir()
+    monkeypatch.setattr(
+        famitsu,
+        "get_famitsu_hwsales_page",
+        lambda _url: (
+            ["Switch2／24281台（累計626万5473台）"],
+            ["集計期間：2026年8月31日～9月6日"],
+        ),
+    )
+
+    famitsu.famitsu_main(str(db_path), "https://www.famitsu.com/article/202609/87520", dry_run=False)
+
+    backups = list((tmp_path / "backups").glob("gamehard_*.db"))
+    assert len(backups) == 1
+
+    # backup=False の場合は追加バックアップを作らない
+    famitsu.famitsu_main(
+        str(db_path),
+        "https://www.famitsu.com/article/202609/87520",
+        dry_run=False,
+        backup=False,
+    )
+    assert len(list((tmp_path / "backups").glob("gamehard_*.db"))) == 1
