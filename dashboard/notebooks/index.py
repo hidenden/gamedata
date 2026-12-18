@@ -135,7 +135,10 @@ def _(g, mo):
 
     mo.Html(f"""
     <div class="gh-hero">
-      <span>JAPAN &nbsp;/&nbsp; HARDWARE SALES &nbsp; · &nbsp; V3.1</span>
+      <div class="gh-hero-top">
+        <span>JAPAN &nbsp;/&nbsp; HARDWARE SALES &nbsp; · &nbsp; V3.1</span>
+        <a class="gh-hero-back" href="/">← 週販レポート一覧</a>
+      </div>
       <h1>国内ゲーム機販売</h1>
       <div class="gh-hero-icons" aria-label="収録ゲームハード">{_hero_chips}</div>
       <svg viewBox="0 0 300 110" aria-hidden="true">
