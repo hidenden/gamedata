@@ -70,6 +70,51 @@ def test_update_index_html_creates_new_year_section(tmp_path: Path):
     assert 'id="year-2027"' in content
     assert content.index('id="year-2027"') < content.index('id="year-2026"')
     assert '<li><a href="2027/weekly_report_20270103.html">2027.01.03 2027年最初の週販</a></li>' in content
+    # 新年セクションは展開され、既存の2026年セクションは自動で折りたたまれる
+    assert 'aria-expanded="true" aria-controls="year-2027"' in content
+    assert '<ul id="year-2027" class="report-list">' in content
+    assert 'aria-expanded="false" aria-controls="year-2026"' in content
+    assert '<ul id="year-2026" class="report-list" hidden>' in content
+
+    # 続けて2027年2週目を追加しても展開状態と昇順を維持する
+    changed2 = pub_marimo.update_index_html(
+        datetime(2027, 1, 10),
+        "2027年2週目",
+        index_path=index_path,
+    )
+    assert changed2 is True
+    content2 = index_path.read_text(encoding="utf-8")
+    assert content2.index("weekly_report_20270103.html") < content2.index("weekly_report_20270110.html")
+    assert 'aria-expanded="true" aria-controls="year-2027"' in content2
+    assert content2.count("hidden") == 1
+
+    # 過去年（2026年）へ再生成リンクを追加しても、2027年の展開状態は維持され日付昇順に入る
+    changed_past = pub_marimo.update_index_html(
+        datetime(2026, 11, 15),
+        "過去週補完",
+        index_path=index_path,
+    )
+    assert changed_past is True
+    content3 = index_path.read_text(encoding="utf-8")
+    assert content3.index("weekly_report_20261115.html") < content3.index("weekly_report_20261122.html")
+    assert 'aria-expanded="true" aria-controls="year-2027"' in content3
+
+
+def test_update_index_html_inserts_older_year_section_in_descending_order(tmp_path: Path):
+    index_path = tmp_path / "index.html"
+    index_path.write_text(SAMPLE_INDEX, encoding="utf-8")
+
+    changed = pub_marimo.update_index_html(
+        datetime(2025, 12, 28),
+        "2025年最終週",
+        index_path=index_path,
+    )
+    assert changed is True
+    content = index_path.read_text(encoding="utf-8")
+    assert content.index('id="year-2026"') < content.index('id="year-2025"')
+    assert 'aria-expanded="true" aria-controls="year-2026"' in content
+    assert 'aria-expanded="false" aria-controls="year-2025"' in content
+    assert '<ul id="year-2025" class="report-list" hidden>' in content
 
 
 def test_calc_x_weighted_length_counts_url_as_23():
