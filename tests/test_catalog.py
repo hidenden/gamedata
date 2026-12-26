@@ -232,6 +232,101 @@ def test_crossover_52w_output_contract():
     )
 
 
+def test_heuristics_datasets_functions_and_recipes():
+    from datetime import timedelta
+    from gamedata.hard_sales import _with_sales_columns
+
+    rows = []
+    specs = [
+        ("NSW", date(2017, 3, 5), "Nintendo", "Nintendo Switch"),
+        ("PS5", date(2017, 10, 1), "SONY", "PlayStation5"),
+    ]
+    for hw, launch, maker, full_name in specs:
+        cum = 0
+        for i in range(170):
+            rd = launch + timedelta(days=7 * i)
+            begin_date = rd - timedelta(days=6)
+            delta_d = (rd - launch).days
+            delta_w = delta_d // 7
+            delta_m = (rd.year - launch.year) * 12 + (rd.month - launch.month)
+            if i == 20:
+                units = 150_000  # spike for sales_spike_events
+            elif i >= 70:
+                units = 10_000   # drop to trigger ma52w drawdown
+            else:
+                units = 35_000
+            cum += units
+            rows.append(
+                {
+                    "weekly_id": f"{hw}-{i + 1:04d}",
+                    "begin_date": begin_date,
+                    "end_date": rd,
+                    "report_date": rd,
+                    "quarter": f"{rd.year}Q1",
+                    "period_date": 7,
+                    "hw": hw,
+                    "units": units,
+                    "adjust_units": 0,
+                    "year": rd.year,
+                    "month": rd.month,
+                    "mday": rd.day,
+                    "week": (rd.day - 1) // 7 + 1,
+                    "delta_day": delta_d,
+                    "delta_week": delta_w,
+                    "delta_month": delta_m,
+                    "delta_year": rd.year - launch.year,
+                    "avg_units": units // 7,
+                    "sum_units": cum,
+                    "launch_date": launch,
+                    "maker_name": maker,
+                    "full_name": full_name,
+                }
+            )
+    sales_df = _with_sales_columns(pl.DataFrame(rows))
+
+    sa_df, seasonal_tbl = g.add_seasonal_adjusted_units(sales_df)
+    lifecycle_df = g.summarize_early_lifecycle_features(sa_df, horizon_weeks=80)
+    dd_ts_df, dd_summary_df = g.evaluate_ma52w_drawdown_turning_points(sales_df)
+    spikes_df = g.detect_sales_spikes_and_regime_shifts(sa_df)
+    annual_df, transitions_df = g.summarize_annual_momentum_transitions(sa_df)
+
+    expected_pairs = [
+        ("add_seasonal_adjusted_units", "seasonal_adjusted_hard_sales", sa_df),
+        ("summarize_early_lifecycle_features", "early_lifecycle_features", lifecycle_df),
+        ("evaluate_ma52w_drawdown_turning_points", "ma52w_drawdown_summary", dd_summary_df),
+        ("detect_sales_spikes_and_regime_shifts", "sales_spike_events", spikes_df),
+        ("summarize_annual_momentum_transitions", "annual_momentum_transitions", transitions_df),
+    ]
+    for fn_name, ds_name, frame in expected_pairs:
+        info = catalog.describe(f"function:{fn_name}")
+        assert info["output_dataset"] == f"dataset:{ds_name}"
+        assert (
+            catalog.inspect_frame(frame, dataset=ds_name)["validation"]["status"]
+            == "schema_match"
+        )
+
+    for ds_name, frame in (
+        ("seasonal_index_table", seasonal_tbl),
+        ("ma52w_drawdown_ts", dd_ts_df),
+        ("annual_momentum_panel", annual_df),
+    ):
+        assert (
+            catalog.inspect_frame(frame, dataset=ds_name)["validation"]["status"]
+            == "schema_match"
+        )
+
+    for recipe_name in (
+        "seasonal_adjustment",
+        "early_lifecycle_analysis",
+        "ma52w_drawdown_analysis",
+        "sales_spike_analysis",
+        "annual_momentum_analysis",
+    ):
+        code = catalog.describe(f"recipe:{recipe_name}")["code"]
+        result = eval(code, {"g": g, "date": date, "hard_sales_all_df": sales_df})
+        assert isinstance(result, pl.DataFrame)
+
+
 def test_correction_and_fiscal_semantics(sample_sales_df):
     from gamedata.hard_sales import _with_sales_columns
 

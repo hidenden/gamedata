@@ -66,570 +66,40 @@ def _():
     """)
 
 
-@app.function
-def add_seasonal_adjusted_units(
-    df: pl.DataFrame,
-    min_launch_offset_weeks: int = 4,
-    min_weeks_per_year: int = 40,
-    min_yearly_median: int = 1_000,
-) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """週次販売データから年間週番号(yweek)別の経験的季節指数を推定し、季節調整済み週販を付与する汎用関数。
-
-    発売直後の祝儀期間（delta_week < min_launch_offset_weeks）を除外した通年稼働ハード年の
-    中央値比から各yweekの標準的な季節倍率（平均1.0に正規化）を算出し、実売台数を割ることで
-    発売月や年末商戦のタイミング差を除去した「季節調整済み実力週販 (sa_units)」を計算する。
-
-    Args:
-        df: load_hard_sales() 形式の週次販売DataFrame
-        min_launch_offset_weeks: 季節指数の推定から除外する発売直後の週数（デフォルト4週）
-        min_weeks_per_year: 季節指数の母集団に含めるハード×年の最低収録週数
-        min_yearly_median: 極小規模期のノイズを除外する年間週販中央値の下限
-
-    Returns:
-        tuple[pl.DataFrame, pl.DataFrame]:
-            - seasonal_index, sa_units カラムを追加した週次DataFrame
-            - yweek別の季節指数テーブル (yweek, n_obs, seasonal_index)
-    """
-    hw_year_base = (
-        df.filter(pl.col("delta_week") >= min_launch_offset_weeks)
-        .group_by(["hw", "year"])
-        .agg([
-            pl.len().alias("n_weeks"),
-            pl.col("units").median().alias("yearly_median_units"),
-        ])
-        .filter(
-            (pl.col("n_weeks") >= min_weeks_per_year)
-            & (pl.col("yearly_median_units") >= min_yearly_median)
-        )
-    )
-
-    raw_seasonal = (
-        df.filter(pl.col("delta_week") >= min_launch_offset_weeks)
-        .join(hw_year_base, on=["hw", "year"], how="inner")
-        .with_columns(
-            (pl.col("units") / pl.col("yearly_median_units")).alias("rel_units")
-        )
-        .group_by("yweek")
-        .agg([
-            pl.len().alias("n_obs"),
-            pl.col("rel_units").median().alias("raw_idx"),
-        ])
-        .sort("yweek")
-    )
-
-    norm_factor = float(
-        raw_seasonal.filter(pl.col("yweek") <= 52)["raw_idx"].mean() or 1.0
-    )
-    seasonal_table = raw_seasonal.select([
-        pl.col("yweek"),
-        pl.col("n_obs"),
-        (pl.col("raw_idx") / norm_factor).alias("seasonal_index"),
-    ])
-
-    adjusted_df = (
-        df.join(
-            seasonal_table.select(["yweek", "seasonal_index"]),
-            on="yweek",
-            how="left",
-        )
-        .with_columns(pl.col("seasonal_index").fill_null(1.0))
-        .with_columns(
-            (pl.col("units") / pl.col("seasonal_index")).alias("sa_units")
-        )
-        .sort(["hw", "report_date"])
-    )
-    return adjusted_df, seasonal_table
-
-
-@app.function
-def summarize_early_lifecycle_features(
-    df_sa: pl.DataFrame,
-    horizon_weeks: int = 80,
-    steady_threshold_units: int = 15_000,
-    winner_threshold_units: int = 7_500_000,
-    exclude_in_progress_hw: list[str] | None = None,
-) -> pl.DataFrame:
-    """発売後の初期〜中期観察窓から、長期普及を予測する統計特徴量とLOOCV予測値を算出する汎用関数。
-
-    単純な累計販売台数だけでなく、以下の多面的統計量をハードごとに集計する:
-    - post_holiday_median: 最初の年末商戦(12月)通過直後の閑散期8週間(1月中旬〜3月初旬)の週販中央値
-    - floor_q20_52w: 初動4週を除く1年目(delta_week=4..51)の週販下位20%分位点（平時の底値）
-    - keep_rate_52w: 1年目に基準台数(steady_threshold_units)以上を維持した週の比率
-    - gini_horizon / top4_share_52w: 週次売上のジニ係数および上位4週集中度（瞬間風速偏重度）
-    - yoy_same_season: 初動4週を除外した2年目同季節比 (delta_week=56..horizon-1 vs 4..horizon-53)
-    - loocv_human_pred / loocv_ai_pred: 累計のみモデル vs AI3変数モデル(累計・同季節YoY・ジニ係数)の1機種抜き交差検証予測値
-
-    Args:
-        df_sa: add_seasonal_adjusted_units() 適用済みの週次DataFrame（delta_week=0から収録されたハード）
-        horizon_weeks: 評価時点の経過週数（デフォルト80週＝約1.5年、NS2の現時点に整合）
-        steady_threshold_units: 基礎体力維持率を測る週販閾値（デフォルト15,000台）
-        winner_threshold_units: 主力成功ハード判定の生涯累計基準（デフォルト750万台）
-        exclude_in_progress_hw: 回帰学習・LOOCV母集団から除外し予測のみ行う現役初期ハード（例: ["NS2"]）
-
-    Returns:
-        pl.DataFrame: ハード別の初期統計特徴量・実績累計・伸び倍率・LOOCV予測値DataFrame
-    """
-    exclude_set = set(exclude_in_progress_hw or [])
-
-    def _gini(arr: np.ndarray) -> float:
-        x = np.sort(np.asarray(arr, dtype=float))
-        n = len(x)
-        total = x.sum()
-        if n == 0 or total <= 0:
-            return 0.0
-        idx = np.arange(1, n + 1)
-        return float((2.0 * np.sum(idx * x) / (n * total)) - (n + 1.0) / n)
-
-    rows: list[dict[str, object]] = []
-    for hw_id in df_sa["hw"].unique().to_list():
-        sub = df_sa.filter(pl.col("hw") == hw_id).sort("delta_week")
-        if sub.is_empty() or int(sub["delta_week"].min()) != 0:
-            continue
-        if sub.height < min(52, horizon_weeks):
-            continue
-
-        u = sub["units"].to_numpy().astype(float)
-        sa = sub["sa_units"].to_numpy().astype(float)
-        s = sub["sum_units"].to_numpy().astype(float)
-        months = sub["month"].to_numpy()
-
-        w_obs = min(horizon_weeks, len(u))
-        u_52 = u[:52]
-        u_obs = u[:w_obs]
-
-        # 最初の年末商戦(12月ブロック)終了後、正月明け閑散期8週間(dec_end+3 .. dec_end+10)の中央値
-        dec_indices = np.where(months == 12)[0]
-        post_hol_med = float("nan")
-        post_hol_dw = -1
-        if len(dec_indices) > 0:
-            block = [int(dec_indices[0])]
-            for idx in dec_indices[1:]:
-                if int(idx) - block[-1] <= 2:
-                    block.append(int(idx))
-                else:
-                    break
-            ph_start = block[-1] + 3
-            ph_end = min(len(u), block[-1] + 11)
-            if ph_end > ph_start:
-                post_hol_med = float(np.median(u[ph_start:ph_end]))
-                post_hol_dw = int(sub["delta_week"][ph_end - 1])
-
-        # 初動除外・同季節前年比 (delta_week 56..w_obs-1 vs 4..w_obs-53)
-        if w_obs >= 64:
-            y2_slice = u[56:w_obs]
-            y1_slice = u[4 : w_obs - 52]
-            yoy_same_season = (
-                float(y2_slice.sum() / y1_slice.sum())
-                if y1_slice.sum() > 0
-                else float("nan")
-            )
-        else:
-            yoy_same_season = float(np.median(sa[26:52]) / np.median(sa[4:26]))
-
-        cum_52 = float(s[51])
-        cum_obs = float(s[w_obs - 1])
-        total_units = float(s[-1])
-
-        rows.append({
-            "hw": hw_id,
-            "full_name": str(sub["full_name"][0]),
-            "maker_name": str(sub["maker_name"][0]),
-            "launch_date": sub["launch_date"][0],
-            "observed_weeks": int(sub.height),
-            "is_mature": hw_id not in exclude_set,
-            "w1_units": float(u[0]),
-            "cum_26w": float(s[25]),
-            "cum_52w": cum_52,
-            "cum_horizon": cum_obs,
-            "total_units": total_units,
-            "future_mult_52w": total_units / cum_52,
-            "future_mult_horizon": total_units / cum_obs,
-            "post_holiday_median": post_hol_med,
-            "post_holiday_end_dw": post_hol_dw,
-            "floor_q20_52w": float(np.percentile(u[4:52], 20)),
-            "keep_rate_26w": float(np.mean(u[:26] >= steady_threshold_units)),
-            "keep_rate_52w": float(np.mean(u_52 >= steady_threshold_units)),
-            "top4_share_52w": float(np.sort(u_52)[-4:].sum() / u_52.sum()),
-            "gini_52w": _gini(u_52),
-            "gini_horizon": _gini(u_obs),
-            "sa_h2_h1_52w": float(np.median(sa[26:52]) / np.median(sa[4:26])),
-            "yoy_same_season": yoy_same_season,
-            "tier_label": (
-                "検証対象（現役初期）"
-                if hw_id in exclude_set
-                else (
-                    f"主力・勝ちハード（{winner_threshold_units // 10_000}万台以上）"
-                    if total_units >= winner_threshold_units
-                    else "中堅・失速ハード（600万台未満）"
-                )
-            ),
-        })
-
-    res_df = pl.DataFrame(rows).sort("total_units", descending=True)
-
-    # 成熟ハード群でLOOCV予測（人間モデル: log10(cum_horizon) のみ vs AIモデル: log10(cum_horizon) + log10(yoy) + gini）
-    is_mat = res_df["is_mature"].to_numpy()
-    mat_idx = np.where(is_mat)[0]
-    y_log = np.log10(res_df["total_units"].to_numpy()[mat_idx])
-
-    x_cum = np.log10(np.maximum(res_df["cum_horizon"].to_numpy(), 1.0))
-    x_yoy = np.log10(np.maximum(res_df["yoy_same_season"].to_numpy(), 1e-3))
-    x_gini = res_df["gini_horizon"].to_numpy()
-
-    X_hum_all = np.column_stack([np.ones(res_df.height), x_cum])
-    X_ai_all = np.column_stack([np.ones(res_df.height), x_cum, x_yoy, x_gini])
-
-    X_hum_mat = X_hum_all[mat_idx]
-    X_ai_mat = X_ai_all[mat_idx]
-
-    pred_hum = np.zeros(res_df.height)
-    pred_ai = np.zeros(res_df.height)
-
-    n_m = len(mat_idx)
-    for k, row_i in enumerate(mat_idx):
-        mask = np.ones(n_m, dtype=bool)
-        mask[k] = False
-        b_h, _, _, _ = np.linalg.lstsq(X_hum_mat[mask], y_log[mask], rcond=None)
-        b_a, _, _, _ = np.linalg.lstsq(X_ai_mat[mask], y_log[mask], rcond=None)
-        pred_hum[row_i] = 10.0 ** float(X_hum_all[row_i] @ b_h)
-        pred_ai[row_i] = 10.0 ** float(X_ai_all[row_i] @ b_a)
-
-    # 現役初期ハード(NS2等)には成熟全機種で学習したモデルを適用
-    b_h_full, _, _, _ = np.linalg.lstsq(X_hum_mat, y_log, rcond=None)
-    b_a_full, _, _, _ = np.linalg.lstsq(X_ai_mat, y_log, rcond=None)
-    for row_i in np.where(~is_mat)[0]:
-        pred_hum[row_i] = 10.0 ** float(X_hum_all[row_i] @ b_h_full)
-        pred_ai[row_i] = 10.0 ** float(X_ai_all[row_i] @ b_a_full)
-
-    return res_df.with_columns([
-        pl.Series("pred_human_units", pred_hum),
-        pl.Series("pred_ai_units", pred_ai),
-        (
-            (pl.Series(pred_hum) - pl.col("total_units")).abs()
-            / pl.col("total_units")
-        ).alias("ape_human"),
-        (
-            (pl.Series(pred_ai) - pl.col("total_units")).abs()
-            / pl.col("total_units")
-        ).alias("ape_ai"),
-    ])
-
-
-@app.function
-def evaluate_ma52w_drawdown_turning_points(
-    df: pl.DataFrame,
-    min_delta_week: int = 56,
-    drawdown_threshold: float = 0.25,
-    recovery_margin: float = 0.02,
-) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """初動一巡後の52週移動平均(ma52w)のピーク下落率を追跡し、不可逆減衰ライン(Point of No Return)を判定する汎用関数。
-
-    発売初月(delta_week=0..3)の祝儀スパイクが52週移動平均窓から抜けた min_delta_week 以降について、
-    そこからの累積最高 ma52w に対する下落率(drawdown)を計算し、指定閾値を初めて割り込んだ週と
-    その後に最高値を再更新(V字回復)できたか否かを判定する。
-
-    Args:
-        df: load_hard_sales() 形式の週次販売DataFrame
-        min_delta_week: ピーク追跡を開始する経過週（デフォルト56週＝初動4週が52週窓から抜けた直後）
-        drawdown_threshold: 不可逆減衰を判定するピークからの下落率閾値（デフォルト0.25＝-25%）
-        recovery_margin: 最高値再更新とみなす上回り幅（デフォルト0.02＝+2%超）
-
-    Returns:
-        tuple[pl.DataFrame, pl.DataFrame]:
-            - 各週の running_peak_ma52w, ma52w_drawdown カラムを付与した時系列DataFrame
-            - ハード別の閾値到達日・ピーク値・その後の最大値・V字回復有無のサマリDataFrame
-    """
-    valid = (
-        df.filter(
-            (pl.col("delta_week") >= min_delta_week)
-            & pl.col("ma52w").is_not_null()
-        )
-        .sort(["hw", "delta_week"])
-        .with_columns(
-            pl.col("ma52w")
-            .cum_max()
-            .over("hw")
-            .alias("running_peak_ma52w")
-        )
-        .with_columns(
-            (1.0 - pl.col("ma52w") / pl.col("running_peak_ma52w")).alias(
-                "ma52w_drawdown"
-            )
-        )
-    )
-
-    summaries: list[dict[str, object]] = []
-    for hw_id in valid["hw"].unique().to_list():
-        sub = valid.filter(pl.col("hw") == hw_id).sort("delta_week")
-        if sub.height < 12:
-            continue
-        dd = sub["ma52w_drawdown"].to_numpy()
-        m52 = sub["ma52w"].to_numpy().astype(float)
-        peaks = sub["running_peak_ma52w"].to_numpy().astype(float)
-        rds = sub["report_date"].to_list()
-        dws = sub["delta_week"].to_list()
-
-        crossed_idx = np.where(dd >= drawdown_threshold)[0]
-        if len(crossed_idx) == 0:
-            summaries.append({
-                "hw": hw_id,
-                "crossed_threshold": False,
-                "trigger_date": None,
-                "trigger_delta_week": None,
-                "peak_before_trigger": int(peaks[-1]),
-                "max_ma52w_after": int(m52[-1]),
-                "max_after_date": rds[-1],
-                "recovered_new_peak": False,
-                "outcome_label": "未到達（ピーク圏維持）",
-            })
-        else:
-            i0 = int(crossed_idx[0])
-            peak_before = float(peaks[i0])
-            after_slice = m52[i0:]
-            rel_max_i = int(np.argmax(after_slice))
-            max_after = float(after_slice[rel_max_i])
-            recovered = max_after > peak_before * (1.0 + recovery_margin)
-            summaries.append({
-                "hw": hw_id,
-                "crossed_threshold": True,
-                "trigger_date": rds[i0],
-                "trigger_delta_week": int(dws[i0]),
-                "peak_before_trigger": int(round(peak_before)),
-                "max_ma52w_after": int(round(max_after)),
-                "max_after_date": rds[i0 + rel_max_i],
-                "recovered_new_peak": recovered,
-                "outcome_label": (
-                    "例外：V字回復（最高値更新）"
-                    if recovered
-                    else "法則通り：不可逆減衰（最高値更新なし）"
-                ),
-            })
-
-    return valid, pl.DataFrame(summaries).sort(
-        ["crossed_threshold", "recovered_new_peak", "peak_before_trigger"],
-        descending=[True, True, True],
-    )
-
-
-@app.function
-def detect_sales_spikes_and_regime_shifts(
-    df_sa: pl.DataFrame,
-    annotation_df: pl.DataFrame | None = None,
-    spike_threshold: float = 2.0,
-    pre_window: int = 8,
-    post_window: int = 13,
-    min_pre_baseline: float = 2_000.0,
-    cooldown_weeks: int = 6,
-) -> pl.DataFrame:
-    """季節調整済み週販の急騰イベントを検出し、2〜3週後残存率と3ヶ月後のベースライン構造シフトを定量化する汎用関数。
-
-    年末商戦などの予測可能な季節変動を除去した sa_units を用いることで、キラータイトル・値下げ・
-    新型モデル投入などの外生的ショックを抽出し、一過性の花火で終わるか平時ベースライン自体が
-    恒常的に切り上がるか（レジームシフト）を判定する。
-
-    Args:
-        df_sa: add_seasonal_adjusted_units() 適用済みの週次DataFrame
-        annotation_df: load_hard_annotation() 形式の注釈DataFrame（省略可）
-        spike_threshold: 直前ベースラインに対する季節調整済み週販の急騰倍率閾値（デフォルト2.0倍）
-        pre_window: 直前ベースライン中央値を算出する週数（デフォルト8週）
-        post_window: 構造シフトを評価する事後期間週数（t+4 から post_window 週間、デフォルト13週＝約3ヶ月）
-        min_pre_baseline: 極小値での倍率暴走を防ぐ直前ベースライン下限（デフォルト2,000台）
-        cooldown_weeks: 同一ハードで連続検出を抑制する最小間隔週数
-
-    Returns:
-        pl.DataFrame: 各スパイク事象の当週倍率・2〜3週後残存倍率・事後3ヶ月ベース倍率・施策分類DataFrame
-    """
-    if annotation_df is not None:
-        ann_map_df = (
-            annotation_df.filter(pl.col("level") <= 3)
-            .group_by(["hw", "report_date"])
-            .agg(pl.col("note").str.join(" / ").alias("ann_note"))
-        )
-        work_df = df_sa.join(ann_map_df, on=["hw", "report_date"], how="left")
-    else:
-        work_df = df_sa.with_columns(pl.lit(None, dtype=pl.String).alias("ann_note"))
-
-    hw_keywords = (
-        "値下げ", "新価格", "価格改定", "新型", "Lite", "LL",
-        "有機EL", "薄型", "Slim", "2000", "3000", "SP", "ミクロ", "60GB",
-    )
-
-    events: list[dict[str, object]] = []
-    for hw_id in work_df["hw"].unique().to_list():
-        sub = work_df.filter(pl.col("hw") == hw_id).sort("report_date")
-        sa = sub["sa_units"].to_numpy().astype(float)
-        u = sub["units"].to_numpy().astype(float)
-        dw = sub["delta_week"].to_numpy()
-        rds = sub["report_date"].to_list()
-        notes = sub["ann_note"].to_list()
-
-        last_idx = -cooldown_weeks
-        end_limit = len(sa) - (4 + post_window)
-        for i in range(pre_window, max(pre_window, end_limit)):
-            if int(dw[i]) < pre_window or (i - last_idx) < cooldown_weeks:
-                continue
-            pre_base = float(np.median(sa[i - pre_window : i]))
-            if pre_base < min_pre_baseline:
-                continue
-            spike_ratio = float(sa[i] / pre_base)
-            if spike_ratio >= spike_threshold and sa[i] >= sa[i - 1] and sa[i] >= sa[i + 1]:
-                last_idx = i
-                w23_ratio = float(np.median(sa[i + 2 : i + 4]) / pre_base)
-                post_base = float(np.median(sa[i + 4 : i + 4 + post_window]))
-                regime_lift = post_base / pre_base
-
-                near_notes = [
-                    str(notes[j])
-                    for j in (i - 1, i, i + 1)
-                    if 0 <= j < len(notes) and notes[j] is not None
-                ]
-                note_text = " | ".join(near_notes)
-                if "値上げ" in note_text:
-                    cat = "値上げ前駆け込み"
-                elif any(k in note_text for k in hw_keywords):
-                    cat = "本体施策（値下げ・新型普及機）"
-                else:
-                    cat = "ソフト発売・その他イベント"
-
-                events.append({
-                    "hw": hw_id,
-                    "report_date": rds[i],
-                    "delta_week": int(dw[i]),
-                    "spike_units": int(round(u[i])),
-                    "pre_base_sa": pre_base,
-                    "spike_ratio": spike_ratio,
-                    "w23_retention_ratio": w23_ratio,
-                    "regime_lift_ratio": regime_lift,
-                    "event_category": cat,
-                    "annotation": note_text if note_text else "（主要注釈なし・再出荷等）",
-                })
-
-    return pl.DataFrame(events).sort("regime_lift_ratio", descending=True)
-
-
-@app.function
-def summarize_annual_momentum_transitions(
-    df_sa: pl.DataFrame,
-    min_weeks: int = 48,
-    min_annual_units: int = 50_000,
-    gw_yday_cutoff: int = 130,
-) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """ハード×暦年パネルから「GW終了時累計→年間売上倍率」および「秋/春の実力比→翌年YoY」を集計する汎用関数。
-
-    Args:
-        df_sa: add_seasonal_adjusted_units() 適用済みの週次DataFrame
-        min_weeks: 通年稼働とみなす年間最低収録週数（デフォルト48週）
-        min_annual_units: 分析対象とする年間販売台数の下限（デフォルト50,000台）
-        gw_yday_cutoff: 年初からGW明けまでの年間通算日閾値（デフォルト130日＝5月10日前後）
-
-    Returns:
-        tuple[pl.DataFrame, pl.DataFrame]:
-            - 通年稼働ハード×年テーブル（GW累計・年間実績・GW倍率・秋/春季節調整比）
-            - 翌年も通年稼働した連続年遷移テーブル（翌年年間売上・翌年YoY付き）
-    """
-    annual = (
-        df_sa.group_by(["hw", "year", "maker_name"])
-        .agg([
-            pl.len().alias("n_weeks"),
-            pl.col("delta_week").min().alias("min_dw"),
-            pl.col("units").sum().alias("annual_units"),
-            pl.col("units")
-            .filter(pl.col("yday") <= gw_yday_cutoff)
-            .sum()
-            .alias("gw_cum_units"),
-            pl.col("sa_units")
-            .filter(pl.col("month").is_in([2, 3, 4]))
-            .median()
-            .alias("spring_sa_median"),
-            pl.col("sa_units")
-            .filter(pl.col("month").is_in([10, 11]))
-            .median()
-            .alias("autumn_sa_median"),
-            pl.col("units")
-            .filter(pl.col("month").is_in([11, 12]))
-            .sum()
-            .alias("nov_dec_units"),
-        ])
-        .filter(
-            (pl.col("n_weeks") >= min_weeks)
-            & (pl.col("annual_units") >= min_annual_units)
-            & (pl.col("min_dw") >= 1)
-            & (pl.col("gw_cum_units") > 0)
-        )
-        .with_columns([
-            (pl.col("annual_units") / pl.col("gw_cum_units")).alias(
-                "gw_to_annual_mult"
-            ),
-            (pl.col("autumn_sa_median") / pl.col("spring_sa_median")).alias(
-                "autumn_spring_sa_ratio"
-            ),
-            (pl.col("nov_dec_units") / pl.col("annual_units")).alias(
-                "nov_dec_share"
-            ),
-        ])
-        .sort(["hw", "year"])
-    )
-
-    next_year = annual.select([
-        pl.col("hw"),
-        (pl.col("year") - 1).alias("year"),
-        pl.col("annual_units").alias("next_annual_units"),
-    ])
-
-    transitions = (
-        annual.join(next_year, on=["hw", "year"], how="inner")
-        .with_columns(
-            (pl.col("next_annual_units") / pl.col("annual_units")).alias(
-                "next_year_yoy"
-            )
-        )
-        .with_columns(
-            pl.when(pl.col("autumn_spring_sa_ratio") < 0.80)
-            .then(pl.lit("警戒：秋の実力80%割れ（春比 < 0.80）"))
-            .when(pl.col("autumn_spring_sa_ratio") < 1.00)
-            .then(pl.lit("巡航：やや減速（0.80〜1.00）"))
-            .otherwise(pl.lit("好調：秋に維持・加速（>= 1.00）"))
-            .alias("momentum_regime")
-        )
-        .sort(["hw", "year"])
-    )
-    return annual, transitions
-
-
 @app.cell
 def _(annotation_all_df: pl.DataFrame, hard_sales_all_df: pl.DataFrame):
     # 2000年以降の週販データを gamedata.date_filter で抽出し、各汎用分析関数を適用
     sales_2000_df = g.date_filter(hard_sales_all_df, begin=date(2000, 1, 1))
-    sales_2000_sa_df, seasonal_index_df = add_seasonal_adjusted_units(sales_2000_df)
+    sales_2000_sa_df, seasonal_index_df = g.add_seasonal_adjusted_units(sales_2000_df)
 
     # 発売週(delta_week=0)から完全収録されている2000年以降発売の18ハード（成熟17機種 + 現役NS2）
     cohort_2000_sa_df = sales_2000_sa_df.filter(
         pl.col("launch_date") >= date(2000, 1, 1)
     )
 
-    lifecycle_80w_df = summarize_early_lifecycle_features(
+    lifecycle_80w_df = g.summarize_early_lifecycle_features(
         cohort_2000_sa_df,
         horizon_weeks=80,
         exclude_in_progress_hw=["NS2"],
     )
 
-    drawdown_ts_df, drawdown_25_df = evaluate_ma52w_drawdown_turning_points(
+    drawdown_ts_df, drawdown_25_df = g.evaluate_ma52w_drawdown_turning_points(
         cohort_2000_sa_df,
         min_delta_week=56,
         drawdown_threshold=0.25,
     )
-    _, drawdown_30_df = evaluate_ma52w_drawdown_turning_points(
+    _, drawdown_30_df = g.evaluate_ma52w_drawdown_turning_points(
         cohort_2000_sa_df,
         min_delta_week=56,
         drawdown_threshold=0.30,
     )
 
-    spike_events_df = detect_sales_spikes_and_regime_shifts(
+    spike_events_df = g.detect_sales_spikes_and_regime_shifts(
         sales_2000_sa_df,
         annotation_df=annotation_all_df,
     )
 
-    annual_panel_df, annual_transitions_df = summarize_annual_momentum_transitions(
+    annual_panel_df, annual_transitions_df = g.summarize_annual_momentum_transitions(
         sales_2000_sa_df
     )
     return (
@@ -689,7 +159,7 @@ def _(lifecycle_80w_df):
 
     _tier_domain = [
         "主力・勝ちハード（750万台以上）",
-        "中堅・失速ハード（600万台未満）",
+        "中堅・失速ハード（750万台未満）",
         "検証対象（現役初期）",
     ]
     _tier_colors = ["#1f77b4", "#d62728", "#ff7f0e"]
@@ -886,7 +356,7 @@ def _():
 @app.cell(hide_code=True)
 def _(cohort_2000_sa_df, horizon_slider):
     _w = int(horizon_slider.value)
-    _dyn_df = summarize_early_lifecycle_features(
+    _dyn_df = g.summarize_early_lifecycle_features(
         cohort_2000_sa_df,
         horizon_weeks=_w,
         exclude_in_progress_hw=["NS2"],
@@ -909,7 +379,7 @@ def _(cohort_2000_sa_df, horizon_slider):
 
     _tier_domain2 = [
         "主力・勝ちハード（750万台以上）",
-        "中堅・失速ハード（600万台未満）",
+        "中堅・失速ハード（750万台未満）",
     ]
     _tier_colors2 = ["#1f77b4", "#d62728"]
 
@@ -1539,46 +1009,46 @@ def _(annotation_all_df: pl.DataFrame, cohort_2000_sa_df):
 def _():
     mo.md(r"""
     ---
-    ## 付録：追加した汎用分析関数（5関数）の詳細リファレンスと使い方
+    ## 付録：ライブラリ化した汎用分析関数（`gamedata.heuristics` 5関数）の詳細リファレンスと使い方
 
-    本ノートブックで実装した5つの関数は、いずれもノートブック内のグローバル変数（`hard_sales_all_df` 等）を直接参照せず、引数と `setup` セルの import のみに依存する **`@app.function`（独立再利用可能関数）** として設計しています。将来的に `src/gamedata/` 配下のモジュールへそのまま移植・統合可能です。
+    本ノートブックから発見された経験則を汎用計算する5つの分析関数は、Polars と Python 標準ライブラリのみに依存するライブラリモジュール `src/gamedata/heuristics.py` に実装され、パッケージトップレベル `gamedata`（`import gamedata as g`）から `g.<関数名>` として直接呼び出せます。さらに AI エージェント向けのメタ情報・データ契約・レシピが `gamedata.catalog`（`datasets.py`, `functions.py`, `recipes.py`）に登録されています。
 
     ### 全体のデータフローと依存関係
 
-    `① add_seasonal_adjusted_units` がカレンダー季節性を除去する前処理を担い、`②・④・⑤` はその出力 `df_sa` を入力にとります（`③` は通常の `load_hard_sales()` の出力をそのまま渡せます）。
+    `① g.add_seasonal_adjusted_units` がカレンダー季節性を除去する前処理を担い、`②・④・⑤` はその出力 `df_sa`（`sa_units` 列付き）を入力にとります（`③` は通常の `g.load_hard_sales()` の出力をそのまま渡せます）。
 
     ```text
     hard_sales_all_df (g.load_hard_sales / g.date_filter)
-     ├──► ③ evaluate_ma52w_drawdown_turning_points()    # 52週移動平均のピーク下落率・不可逆減衰判定
-     └──► ① add_seasonal_adjusted_units() ──► (df_sa, seasonal_table)
-            ├──► ② summarize_early_lifecycle_features() # 初期・中期特徴量とLOOCV生涯累計予測
-            ├──► ④ detect_sales_spikes_and_regime_shifts() # 急騰イベント検出・事後3ヶ月ベース変化
-            └──► ⑤ summarize_annual_momentum_transitions() # GW年間倍率・秋/春実力比→翌年YoY遷移
+     ├──► ③ g.evaluate_ma52w_drawdown_turning_points()    # 52週移動平均のピーク下落率・不可逆減衰判定
+     └──► ① g.add_seasonal_adjusted_units() ──► (df_sa, seasonal_table)
+            ├──► ② g.summarize_early_lifecycle_features() # 初期・中期特徴量とLOOCV生涯累計予測
+            ├──► ④ g.detect_sales_spikes_and_regime_shifts() # 急騰イベント検出・事後3ヶ月ベース変化
+            └──► ⑤ g.summarize_annual_momentum_transitions() # GW年間倍率・秋/春実力比→翌年YoY遷移
     ```
 
     ---
 
-    ### ① `add_seasonal_adjusted_units` — 経験的季節指数の推定と季節調整済み週販の付与
+    ### ① `g.add_seasonal_adjusted_units` — 経験的季節指数の推定と季節調整済み週販の付与
 
     - **目的**: 日本のゲームハード市場特有の強烈な季節変動（年末年始は平時の約2.1〜3.8倍、春5月・秋10月は平時の約0.67〜0.71倍）を除去し、**「季節調整済み実力週販（`sa_units`）」** を算出します。これにより、3月発売ハードと11〜12月発売ハードの初年度波形や、同一年の春と秋の実力ペースを同じ土俵で比較できます。
     - **シグネチャと引数**
       ```python
-      add_seasonal_adjusted_units(
+      g.add_seasonal_adjusted_units(
           df: pl.DataFrame,
-          min_launch_offset_weeks: int = 4,  # 季節指数の推定母集団から除外する発売直後の祝儀期間（delta_week < 4）
-          min_weeks_per_year: int = 40,      # 季節指数の算出に含める「ハード×年」の最低収録週数（途中発売・終了年を除外）
-          min_yearly_median: int = 1_000,    # 末期の極小販売台数による比率ノイズを防ぐ年間週販中央値の下限
+          min_launch_offset_weeks: int = 4,         # 季節指数の推定母集団から除外する発売直後の祝儀期間（delta_week < 4）
+          min_weeks_per_year: int = 40,             # 季節指数の算出に含める「ハード×年」の最低収録週数（途中発売・終了年を除外）
+          min_yearly_median: int | float = 1_000,   # 末期の極小販売台数による比率ノイズを防ぐ年間週販中央値の下限
       ) -> tuple[pl.DataFrame, pl.DataFrame]
       ```
     - **戻り値**: `(adjusted_df, seasonal_table)` のタプル
-      1. `adjusted_df` (`pl.DataFrame`): 入力 `df` の全列に以下を追加した週次データ
+      1. `adjusted_df` (`pl.DataFrame`): 入力 `df` の全列に以下を追加した週次データ（`dataset:seasonal_adjusted_hard_sales`）
          - `seasonal_index` (`Float64`): その週（`yweek`）の標準季節倍率（1〜52週の平均が `1.0` になるよう正規化）
          - `sa_units` (`Float64`): `units / seasonal_index` で算出される季節調整済み週販（台/週）
-      2. `seasonal_table` (`pl.DataFrame`): `yweek`, `n_obs`（観測ハード年数）, `seasonal_index` のマスタ表
+      2. `seasonal_table` (`pl.DataFrame`): `yweek`, `n_obs`（観測ハード年数）, `seasonal_index` のマスタ表（`dataset:seasonal_index_table`）
     - **使い方**
       ```python
       sales_2000_df = g.date_filter(hard_sales_all_df, begin=date(2000, 1, 1))
-      sales_sa_df, seasonal_tbl = add_seasonal_adjusted_units(sales_2000_df)
+      sales_sa_df, seasonal_tbl = g.add_seasonal_adjusted_units(sales_2000_df)
 
       # 年末年始と閑散期の季節倍率を確認
       seasonal_tbl.sort("seasonal_index", descending=True).head(5)
@@ -1586,18 +1056,18 @@ def _():
 
     ---
 
-    ### ② `summarize_early_lifecycle_features` — 初期〜中期特徴量の一括抽出とLOOCV生涯予測
+    ### ② `g.summarize_early_lifecycle_features` — 初期〜中期特徴量の一括抽出とLOOCV生涯予測
 
-    - **目的**: 発売から任意の経過週 `horizon_weeks` 時点までの週次データから、**経験則①（年明け閑散期の底値・基礎体力維持率）** と **経験則②（ジニ係数・初動除外2年目同季節比）** の全統計特徴量をハード別に集計し、さらに1機種抜き交差検証（LOOCV）による生涯累計予測値を算出します。
-    - **対象自動フィルタ**: `delta_week == 0`（発売週）からデータが存在し、最低 `min(52, horizon_weeks)` 週以上の履歴があるハードのみを自動抽出します（途中収録の旧世代機は自動スキップ）。
+    - **目的**: 発売から任意の経過週 `horizon_weeks` 時点までの週次データから、**経験則①（年明け閑散期の底値・基礎体力維持率）** と **経験則②（ジニ係数・初動除外2年目同季節比）** の全統計特徴量をハード別に集計し、さらに1機種抜き交差検証（LOOCV）による生涯累計予測値を算出します（`dataset:early_lifecycle_features`）。
+    - **対象自動フィルタ**: `delta_week == 0`（発売週）からデータが存在し、最低 `min(52, horizon_weeks)` 週以上の履歴があるハードのみを自動抽出します（途中収録の旧世代機は自動スキップ）。成熟ハード数 `< 4` の場合は LOOCV 予測列が `null` となります。
     - **シグネチャと引数**
       ```python
-      summarize_early_lifecycle_features(
-          df_sa: pl.DataFrame,                          # ①の第1戻り値 DataFrame
-          horizon_weeks: int = 80,                      # 観察を打ち切る経過週数（例: 52, 80, 104）
-          steady_threshold_units: int = 15_000,         # 基礎体力維持率(keep_rate)を測る週販基準台数
-          winner_threshold_units: int = 7_500_000,      # tier_label で主力ハードと判定する生涯累計基準
-          exclude_in_progress_hw: list[str] | None = None,  # 回帰学習・LOOCVから除外し予測のみ適用する現役機（例: ["NS2"]）
+      g.summarize_early_lifecycle_features(
+          df_sa: pl.DataFrame,                                   # ①の第1戻り値 DataFrame（sa_units必須）
+          horizon_weeks: int = 80,                               # 観察を打ち切る経過週数（例: 52, 80, 104）
+          steady_threshold_units: int = 15_000,                  # 基礎体力維持率(keep_rate)を測る週販基準台数
+          winner_threshold_units: int = 7_500_000,               # tier_label で主力ハードと判定する生涯累計基準
+          exclude_in_progress_hw: Sequence[str] | None = None,   # 回帰学習・LOOCVから除外し予測のみ適用する現役機（例: ["NS2"]）
       ) -> pl.DataFrame
       ```
     - **主な出力カラムと読み方**
@@ -1609,7 +1079,7 @@ def _():
       | `keep_rate_26w` / `keep_rate_52w` | 半年 / 1年目に基準台数（既定1.5万台）以上を維持した週の割合 | 1年目 **58%（30週）以上** で主力ハード（94.1%一致） |
       | `gini_52w` / `gini_horizon` | 週次売上のジニ係数（`0`＝毎週均等、`1`＝特定週に極端集中） | **0.42以下** は平時分散のロングテール型、**0.53以上** は瞬間風速・早期失速型 |
       | `top4_share_52w` | 1年目累計のうち上位4週間だけで稼いだ比率 | **32%未満** なら平時需要が厚い、**45%超** は初週・年末偏重 |
-      | `yoy_same_season` | 初動4週を除外した2年目同季節比（`delta_week=56..W-1 ÷ 4..W-53`）※64週未満時は1年目後半/前半季節調整比 | **0.80以上** で堅調維持、**1.50以上** は2年目本格離陸型（`PS4`, `3DS`等） |
+      | `yoy_same_season` | 初動4週を除外した2年目同季節比（`delta_week=56..W-1 ÷ 4..W-53`）※64週未満時は前半/後半季節調整比 | **0.80以上** で堅調維持、**1.50以上** は2年目本格離陸型（`PS4`, `3DS`等） |
       | `pred_human_units` / `pred_ai_units` | 単純累計モデル / AI3変数モデル（累計＋同季節YoY＋ジニ係数）によるLOOCV生涯予測値 | 成熟ハードには未知ハード想定のLOOCV予測値、現役除外機には全成熟機学習モデル予測値が入る |
 
     - **使い方**
@@ -1617,7 +1087,7 @@ def _():
       cohort_sa_df = sales_sa_df.filter(pl.col("launch_date") >= date(2000, 1, 1))
 
       # 発売80週時点で成熟17機種のLOOCV評価を行いつつ、現役NS2の着地予測を算出
-      lifecycle_80w = summarize_early_lifecycle_features(
+      lifecycle_80w = g.summarize_early_lifecycle_features(
           cohort_sa_df,
           horizon_weeks=80,
           exclude_in_progress_hw=["NS2"],
@@ -1626,12 +1096,12 @@ def _():
 
     ---
 
-    ### ③ `evaluate_ma52w_drawdown_turning_points` — `ma52w` ピーク下落率と不可逆減衰（Point of No Return）判定
+    ### ③ `g.evaluate_ma52w_drawdown_turning_points` — `ma52w` ピーク下落率と不可逆減衰（Point of No Return）判定
 
     - **目的**: 初動4週間の祝儀スパイクが52週移動平均の窓から抜けた **`delta_week >= 56` 以降** について、52週移動平均（`ma52w`）の累積最高値からの下落率（ドローダウン）を追跡し、**経験則③（-25%黄信号 / -30%赤信号の不可逆減衰ライン）** への到達日と、その後のV字回復（最高値再更新）の有無を判定します。
     - **シグネチャと引数**
       ```python
-      evaluate_ma52w_drawdown_turning_points(
+      g.evaluate_ma52w_drawdown_turning_points(
           df: pl.DataFrame,                 # load_hard_sales() 形式のDataFrame（sa_units不要）
           min_delta_week: int = 56,         # ピーク追跡開始週（56＝発売初月4週分が52週平均から抜けた直後）
           drawdown_threshold: float = 0.25, # 判定する下落率閾値（0.25 = -25%、0.30 = -30%）
@@ -1639,40 +1109,41 @@ def _():
       ) -> tuple[pl.DataFrame, pl.DataFrame]
       ```
     - **戻り値**: `(valid_ts_df, summary_df)` のタプル
-      1. `valid_ts_df` (`pl.DataFrame`): 各週に `running_peak_ma52w`（その週までの最高 `ma52w`）と `ma52w_drawdown`（`0.0〜1.0` の下落率）を付与した時系列データ
-      2. `summary_df` (`pl.DataFrame`): ハード別の `crossed_threshold`（閾値到達有無）、`trigger_date`（初到達日）、`trigger_delta_week`、`peak_before_trigger`、`max_ma52w_after`、`recovered_new_peak`（V字回復有無）、`outcome_label`
+      1. `valid_ts_df` (`pl.DataFrame`): 各週に `running_peak_ma52w`（その週までの最高 `ma52w`）と `ma52w_drawdown`（`0.0〜1.0` の下落率）を付与した時系列データ（`dataset:ma52w_drawdown_ts`）
+      2. `summary_df` (`pl.DataFrame`): ハード別の `crossed_threshold`（閾値到達有無）、`trigger_date`（初到達日）、`trigger_delta_week`、`peak_before_trigger`、`max_ma52w_after`、`recovered_new_peak`（V字回復有無）、`outcome_label`（`dataset:ma52w_drawdown_summary`）
     - **使い方**
       ```python
       # -25%ラインと-30%ラインの双方でピークアウト後の帰結を比較
-      dd_ts_df, dd_25_tbl = evaluate_ma52w_drawdown_turning_points(cohort_sa_df, drawdown_threshold=0.25)
-      _, dd_30_tbl = evaluate_ma52w_drawdown_turning_points(cohort_sa_df, drawdown_threshold=0.30)
+      dd_ts_df, dd_25_tbl = g.evaluate_ma52w_drawdown_turning_points(cohort_sa_df, drawdown_threshold=0.25)
+      _, dd_30_tbl = g.evaluate_ma52w_drawdown_turning_points(cohort_sa_df, drawdown_threshold=0.30)
       ```
 
     ---
 
-    ### ④ `detect_sales_spikes_and_regime_shifts` — 急騰イベント検出と事後3ヶ月レジームシフト測定
+    ### ④ `g.detect_sales_spikes_and_regime_shifts` — 急騰イベント検出と事後3ヶ月レジームシフト測定
 
-    - **目的**: 季節調整済み週販 `sa_units` を用いて、年末商戦などの予定された季節ピークではない**外生的売上スパイク**を自動検出し、**経験則④（当週の跳ね幅ではなく、2〜3週後の残存率1.35倍と本体施策か否かが事後3ヶ月のベースライン上昇を決める）** を定量評価します。
+    - **目的**: 季節調整済み週販 `sa_units` を用いて、年末商戦などの予定された季節ピークではない**外生的売上スパイク**を自動検出し、**経験則④（当週の跳ね幅ではなく、2〜3週後の残存率1.35倍と本体施策か否かが事後3ヶ月のベースライン上昇を決める）** を定量評価します（`dataset:sales_spike_events`）。
     - **シグネチャと引数**
       ```python
-      detect_sales_spikes_and_regime_shifts(
-          df_sa: pl.DataFrame,                         # ①の第1戻り値 DataFrame
-          annotation_df: pl.DataFrame | None = None,   # annotation_all_df（渡すと前後1週の主要注釈と施策分類を付与）
-          spike_threshold: float = 2.0,                # 直前ベース比で何倍以上のジャンプを検出するか
-          pre_window: int = 8,                         # 直前平時ベースライン（中央値）の算出週数
-          post_window: int = 13,                       # 事後平時ベースライン（t+4週目からの中央値）の算出週数（約3ヶ月）
-          min_pre_baseline: float = 2_000.0,           # 末期の数百台領域での倍率ノイズを除く直前ベース下限
-          cooldown_weeks: int = 6,                     # 同一イベントの連続重複検出を抑制する最小間隔週数
+      g.detect_sales_spikes_and_regime_shifts(
+          df_sa: pl.DataFrame,                                   # ①の第1戻り値 DataFrame（sa_units必須）
+          annotation_df: pl.DataFrame | None = None,             # annotation_all_df（渡すと前後1週の主要注釈と施策分類を付与）
+          spike_threshold: float = 2.0,                          # 直前ベース比で何倍以上のジャンプを検出するか
+          pre_window: int = 8,                                   # 直前平時ベースライン（中央値）の算出週数
+          post_window: int = 13,                                 # 事後平時ベースライン（t+4週目からの中央値）の算出週数（約3ヶ月）
+          min_pre_baseline: float = 2_000.0,                     # 末期の数百台領域での倍率ノイズを除く直前ベース下限
+          cooldown_weeks: int = 6,                               # 同一イベントの連続重複検出を抑制する最小間隔週数
+          hw_action_keywords: Sequence[str] | None = None,       # 本体施策判定キーワード（None時は g.DEFAULT_HW_ACTION_KEYWORDS を使用）
       ) -> pl.DataFrame
       ```
     - **主な出力カラム**:
       - `spike_ratio`: 当週の季節調整スパイク倍率（直前8週中央値比）
       - `w23_retention_ratio`: スパイク2〜3週後（`t+2, t+3`）の中央値 ÷ 直前8週中央値（**`1.35` 以上が定着目安**）
       - `regime_lift_ratio`: スパイク4〜16週後（約3ヶ月間）の中央値 ÷ 直前8週中央値（**`1.20` 以上なら恒常的ベースアップ成功**）
-      - `event_category`: 注釈キーワードから `"本体施策（値下げ・新型普及機）"` / `"値上げ前駆け込み"` / `"ソフト発売・その他イベント"` に自動分類
+      - `event_category`: 注釈キーワード（既定: `g.DEFAULT_HW_ACTION_KEYWORDS`）から `"本体施策（値下げ・新型普及機）"` / `"値上げ前駆け込み"` / `"ソフト発売・その他イベント"` に自動分類
     - **使い方**
       ```python
-      spikes_df = detect_sales_spikes_and_regime_shifts(sales_sa_df, annotation_df=annotation_all_df)
+      spikes_df = g.detect_sales_spikes_and_regime_shifts(sales_sa_df, annotation_df=annotation_all_df)
 
       # 「当週4倍以上跳ねたのに、3ヶ月後ベースが元の水準以下に萎んだ」一過性イベントを抽出
       spikes_df.filter((pl.col("spike_ratio") >= 4.0) & (pl.col("regime_lift_ratio") <= 1.0))
@@ -1680,38 +1151,40 @@ def _():
 
     ---
 
-    ### ⑤ `summarize_annual_momentum_transitions` — 通年パネルのGW年間倍率と秋/春実力比→翌年YoY分析
+    ### ⑤ `g.summarize_annual_momentum_transitions` — 通年パネルのGW年間倍率と秋/春実力比→翌年YoY分析
 
     - **目的**: 通年稼働した「ハード×暦年」パネルを構築し、**経験則⑤（GW明け累計×2.37倍＝年間売上、および秋の実力が春の80%未満に落ちたハードは翌年96.6%前年割れ・中央値53%へ半減）** を集計します。
     - **シグネチャと引数**
       ```python
-      summarize_annual_momentum_transitions(
-          df_sa: pl.DataFrame,          # ①の第1戻り値 DataFrame
-          min_weeks: int = 48,          # 通年稼働とみなす年間最低収録週数（年の途中発売・終了年を除外）
-          min_annual_units: int = 50_000,# 極小規模の末期年を除外する年間販売台数下限
-          gw_yday_cutoff: int = 130,    # 年初〜GW明けとみなす年間通算日（130日目 ≒ 5月10日前後）
+      g.summarize_annual_momentum_transitions(
+          df_sa: pl.DataFrame,            # ①の第1戻り値 DataFrame（sa_units必須）
+          min_weeks: int = 48,            # 通年稼働とみなす年間最低収録週数（年の途中発売・終了年を除外）
+          min_annual_units: int = 50_000, # 極小規模の末期年を除外する年間販売台数下限
+          gw_yday_cutoff: int = 130,      # 年初〜GW明けとみなす年間通算日（130日目 ≒ 5月10日前後）
       ) -> tuple[pl.DataFrame, pl.DataFrame]
       ```
     - **戻り値**: `(annual_df, transitions_df)` のタプル
-      1. `annual_df` (`pl.DataFrame`): 通年稼働ハード×年ごとの `gw_cum_units`, `annual_units`, `gw_to_annual_mult`（年間÷GW倍率）、`spring_sa_median`（2〜4月実力中央値）、`autumn_sa_median`（10〜11月実力中央値）、`autumn_spring_sa_ratio`（秋÷春実力比）、`nov_dec_share`
-      2. `transitions_df` (`pl.DataFrame`): 翌年も通年稼働した連続年ペアに対し、`next_annual_units`, `next_year_yoy`（翌年年間売上の前年比）、`momentum_regime`（`< 0.80` 警戒 / `0.80〜1.00` 巡航 / `>= 1.00` 好調）を結合したテーブル
+      1. `annual_df` (`pl.DataFrame`): 通年稼働ハード×年ごとの `gw_cum_units`, `annual_units`, `gw_to_annual_mult`（年間÷GW倍率）、`spring_sa_median`（2〜4月実力中央値）、`autumn_sa_median`（10〜11月実力中央値）、`autumn_spring_sa_ratio`（秋÷春実力比）、`nov_dec_share`（`dataset:annual_momentum_panel`）
+      2. `transitions_df` (`pl.DataFrame`): 翌年も通年稼働した連続年ペアに対し、`next_annual_units`, `next_year_yoy`（翌年年間売上の前年比）、`momentum_regime`（`< 0.80` 警戒 / `0.80〜1.00` 巡航 / `>= 1.00` 好調）を結合したテーブル（`dataset:annual_momentum_transitions`）
     - **使い方**
       ```python
-      annual_df, trans_df = summarize_annual_momentum_transitions(sales_sa_df)
+      annual_df, trans_df = g.summarize_annual_momentum_transitions(sales_sa_df)
 
       # 進行中の年において、GW明け時点の累計から年間着地レンジ（四分位 2.00〜2.91倍、中央値 2.37倍）を試算する等に応用可能
       ```
 
     ---
 
-    ### `src/gamedata/` ライブラリ本体へ移植する際の構成案
+    ### `gamedata.heuristics` & `gamedata.catalog` の実装構成
 
-    将来これらを `gamedata` パッケージに組み込む場合は、既存のモジュール責務に合わせて以下のように配置すると綺麗に統合できます。
-    - `src/gamedata/seasonal.py`（新規）または `forecast.py` への追加：`add_seasonal_adjusted_units`, `summarize_annual_momentum_transitions`
-    - `src/gamedata/heuristic.py`（新規）または `hard_sales_extract.py` への追加：`summarize_early_lifecycle_features`, `evaluate_ma52w_drawdown_turning_points`, `detect_sales_spikes_and_regime_shifts`
+    5つの分析関数および関連メタ情報は、以下のパッケージ構成で提供されています（コア計算は `polars` と Python 標準ライブラリ `math` / `statistics` のみを使用し、WASM/Pyodide 環境向けの wheel にもそのまま同梱されます）。
+    - **実装モジュール**: `src/gamedata/heuristics.py`（`DEFAULT_HW_ACTION_KEYWORDS` および5関数を実装、`src/gamedata/__init__.py` でトップレベル再公開）
+    - **AI カタログ登録**:
+      - `src/gamedata/catalog/datasets.py`: 出力データセット契約 8件（`seasonal_adjusted_hard_sales`, `seasonal_index_table`, `early_lifecycle_features`, `ma52w_drawdown_ts`, `ma52w_drawdown_summary`, `sales_spike_events`, `annual_momentum_panel`, `annual_momentum_transitions`）
+      - `src/gamedata/catalog/functions.py`: 5関数のシグネチャ・必須列・入出力データセット・意味論説明
+      - `src/gamedata/catalog/recipes.py`: 実行レシピ（`seasonal_adjustment`, `early_lifecycle_analysis`, `ma52w_drawdown_analysis`, `sales_spike_analysis`, `annual_momentum_analysis`）
+    - **カタログからの参照例**: `catalog.describe("function:summarize_early_lifecycle_features")` や `catalog.search("season")` で仕様・推奨レシピを取得できます。
     """)
-
-    return
 
 
 if __name__ == "__main__":
