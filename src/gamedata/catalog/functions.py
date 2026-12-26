@@ -136,6 +136,101 @@ FUNCTIONS = {
             "すでに逆転済みまたは追う側のma52wが上回っていない場合は交差関連列をnullで返す",
         ],
     ),
+    "add_seasonal_adjusted_units": (
+        "heuristics",
+        "年間週番号（yweek）別の経験的季節指数を推定し、季節調整済み週販（sa_units）を付与",
+        "hard_sales",
+        "seasonal_adjusted_hard_sales",
+        ["hw", "year", "yweek", "delta_week", "units", "report_date"],
+        [
+            "戻り値はタプル (adjusted_df, seasonal_table)。第1要素が dataset:seasonal_adjusted_hard_sales、第2要素が dataset:seasonal_index_table",
+            "delta_week >= min_launch_offset_weeks かつ収録週数 >= min_weeks_per_year かつ年間中央値 >= min_yearly_median のハード×年から季節指数を算出",
+            "yweek <= 52 の平均季節指数が1.0になるよう正規化し、条件を満たす母集団が空のときは seasonal_index=1.0 でフォールバックする",
+        ],
+    ),
+    "summarize_early_lifecycle_features": (
+        "heuristics",
+        "発売初期〜中期の統計特徴量・伸び倍率・LOOCV予測値をハード別に集計",
+        "seasonal_adjusted_hard_sales",
+        "early_lifecycle_features",
+        [
+            "hw",
+            "full_name",
+            "maker_name",
+            "launch_date",
+            "delta_week",
+            "month",
+            "units",
+            "sum_units",
+            "sa_units",
+        ],
+        [
+            "入力には add_seasonal_adjusted_units() で sa_units を付与した DataFrame が必要",
+            "delta_week=0から収録され min(52, horizon_weeks) 週以上あるハードを対象に、年明け閑散期中央値・下位20%底値・ジニ係数・同季節YoY等を算出",
+            "exclude_in_progress_hw（文字列以外のSequence[str]）に指定したハードはLOOCV学習から除外し、成熟全機種モデルで予測する",
+            "tier_label は winner_threshold_units に連動し、成熟ハード数が4未満のときはLOOCV予測列・APE列をnullにする",
+        ],
+    ),
+    "evaluate_ma52w_drawdown_turning_points": (
+        "heuristics",
+        "初動一巡後の52週移動平均ピーク下落率を追跡し、不可逆減衰ラインとV字回復有無を判定",
+        "hard_sales",
+        "ma52w_drawdown_summary",
+        ["hw", "report_date", "delta_week", "ma52w"],
+        [
+            "戻り値はタプル (valid_ts_df, summary_df)。第1要素が dataset:ma52w_drawdown_ts、第2要素が dataset:ma52w_drawdown_summary",
+            "delta_week >= min_delta_week かつ ma52w が非null・非NaNの行から累積最高値と下落率を計算し、12週以上あるハードを集計する",
+            "drawdown_threshold（既定0.25）以上下落後、peak_before_trigger * (1 + recovery_margin) 超へ回復したかでV字回復を判定",
+        ],
+    ),
+    "detect_sales_spikes_and_regime_shifts": (
+        "heuristics",
+        "季節調整済み週販の急騰イベントを検出し、2〜3週後残存率と3ヶ月後ベースラインシフトを定量化",
+        "seasonal_adjusted_hard_sales",
+        "sales_spike_events",
+        ["hw", "report_date", "delta_week", "units", "sa_units"],
+        [
+            "入力には add_seasonal_adjusted_units() で sa_units を付与した DataFrame が必要",
+            "annotation_df（任意、load_hard_annotation()形式）を与えると t-1〜t+1週の level <= 3 注釈を結合してイベント分類を行う",
+            "hw_action_keywords を省略すると DEFAULT_HW_ACTION_KEYWORDS を用い、文字列以外のSequence[str]で上書きできる",
+            "cooldown_weeks 間隔で連続検出を抑制し、pre_base_sa < min_pre_baseline の期間や境界不足の末尾はスキップする",
+        ],
+    ),
+    "summarize_annual_momentum_transitions": (
+        "heuristics",
+        "通年稼働ハード×暦年からGW倍率・秋春季節調整比・翌年YoYモメンタム遷移を集計",
+        "seasonal_adjusted_hard_sales",
+        "annual_momentum_transitions",
+        ["hw", "year", "month", "yday", "maker_name", "delta_week", "units", "sa_units"],
+        [
+            "戻り値はタプル (annual_df, transitions_df)。第1要素が dataset:annual_momentum_panel、第2要素が dataset:annual_momentum_transitions",
+            "入力には add_seasonal_adjusted_units() で sa_units を付与した DataFrame が必要",
+            "n_weeks >= min_weeks かつ annual_units >= min_annual_units かつ年間最小 delta_week >= 1 の年を通年稼働として扱う",
+            "gw_yday_cutoff（既定130）までのGW累計と、春（2〜4月）・秋（10〜11月）の季節調整済み週販中央値比を算出する",
+        ],
+    ),
+}
+
+_EXTRA_FUNCTION_RELATED = {
+    "add_seasonal_adjusted_units": [
+        "dataset:seasonal_index_table",
+        "dataset:hard_sales",
+    ],
+    "summarize_early_lifecycle_features": [
+        "dataset:seasonal_adjusted_hard_sales",
+    ],
+    "evaluate_ma52w_drawdown_turning_points": [
+        "dataset:ma52w_drawdown_ts",
+        "dataset:hard_sales",
+    ],
+    "detect_sales_spikes_and_regime_shifts": [
+        "dataset:seasonal_adjusted_hard_sales",
+        "dataset:hard_annotation",
+    ],
+    "summarize_annual_momentum_transitions": [
+        "dataset:annual_momentum_panel",
+        "dataset:seasonal_adjusted_hard_sales",
+    ],
 }
 
 
@@ -193,6 +288,6 @@ def describe_function(name, params=None):
         required_columns=required,
         semantics=semantics,
         source=f"src/gamedata/{module}.py",
-        related=[f"dataset:{output_ds}"],
+        related=[f"dataset:{output_ds}", *_EXTRA_FUNCTION_RELATED.get(name, [])],
         docstring=inspect.getdoc(fn),
     )

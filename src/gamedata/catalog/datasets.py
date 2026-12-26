@@ -325,3 +325,338 @@ DATASETS["year_end_forecast"] = dataset(
         "予測は不確実性を伴い、発売・価格改定・供給制約などを明示的には扱わない",
     ],
 )
+
+DATASETS["seasonal_adjusted_hard_sales"] = dataset(
+    "seasonal_adjusted_hard_sales",
+    "経験的季節指数と季節調整済み週販（sa_units）を付与した販売データ",
+    {
+        **SALES_COLUMNS,
+        "seasonal_index": column(
+            "Float64",
+            "yweek別の経験的季節指数（yweek <= 52 の平均を 1.0 に正規化）",
+        ),
+        "sa_units": column(
+            "Float64",
+            "季節調整済み週次販売台数（units / seasonal_index）",
+            unit="台",
+            calculation="units / seasonal_index",
+            caveats=["季節指数が推定できない場合は1.0で除算するためunitsと一致する"],
+        ),
+    },
+    ["weekly_id"],
+    grain="ハード × 集計期間",
+    semantics=[
+        "hard_salesの全列を保持し、seasonal_indexとsa_unitsを追加する",
+        "hw, report_date昇順で返却される",
+    ],
+    related=[
+        "dataset:seasonal_index_table",
+        "function:add_seasonal_adjusted_units",
+    ],
+)
+
+DATASETS["seasonal_index_table"] = dataset(
+    "seasonal_index_table",
+    "年間週番号（yweek）別の経験的季節指数テーブル",
+    {
+        "yweek": SALES_COLUMNS["yweek"],
+        "n_obs": column("UInt32", "当該yweekの季節指数推定に用いたハード×年の観測数"),
+        "seasonal_index": column(
+            "Float64",
+            "yweek別の経験的季節指数（yweek <= 52 の平均を 1.0 に正規化）",
+        ),
+    },
+    ["yweek"],
+    grain="年内週番号 (yweek)",
+    semantics=[
+        "delta_week >= min_launch_offset_weeks かつ通年条件を満たすハード×年から算出",
+        "条件を満たすハード×年がない場合は0行を返す",
+    ],
+    related=[
+        "dataset:seasonal_adjusted_hard_sales",
+        "function:add_seasonal_adjusted_units",
+    ],
+)
+
+DATASETS["early_lifecycle_features"] = dataset(
+    "early_lifecycle_features",
+    "発売初期〜中期の統計特徴量・実績倍率・LOOCV予測値（ハード別）",
+    {
+        **{
+            k: SALES_COLUMNS[k]
+            for k in ("hw", "full_name", "maker_name", "launch_date")
+        },
+        "observed_weeks": column("Int64", "入力に含まれる当該ハードの収録週数", unit="週"),
+        "is_mature": column("Boolean", "LOOCV回帰学習の母集団に含める成熟ハードか否か"),
+        "w1_units": column("Float64", "発売初週の販売台数", unit="台"),
+        "cum_26w": column(
+            "Float64",
+            "発売26週時点の累計販売台数",
+            unit="台",
+            null_meaning="観測週数が26週未満",
+        ),
+        "cum_52w": column(
+            "Float64",
+            "発売52週時点の累計販売台数",
+            unit="台",
+            null_meaning="観測週数が52週未満",
+        ),
+        "cum_horizon": column(
+            "Float64",
+            "評価窓horizon_weeks（未到達なら観測最終週）時点の累計販売台数",
+            unit="台",
+        ),
+        "total_units": column("Float64", "観測最終週時点の累計販売台数", unit="台"),
+        "future_mult_52w": column(
+            "Float64",
+            "total_units / cum_52w の伸び倍率",
+            null_meaning="観測週数が52週未満またはcum_52w <= 0",
+        ),
+        "future_mult_horizon": column(
+            "Float64",
+            "total_units / cum_horizon の伸び倍率",
+            null_meaning="cum_horizon <= 0",
+        ),
+        "post_holiday_median": column(
+            "Float64",
+            "最初の12月商戦終了後の閑散期8週間の週販中央値",
+            unit="台/週",
+            null_meaning="12月または後続の閑散期区間が存在しない",
+        ),
+        "post_holiday_end_dw": column(
+            "Int64",
+            "post_holiday_median算出区間の終了delta_week",
+            unit="週",
+            null_meaning="post_holiday_medianがnullの場合",
+        ),
+        "floor_q20_52w": column(
+            "Float64",
+            "初動4週を除く1年目の週販下位20%分位点",
+            unit="台/週",
+            null_meaning="観測週数が52週未満",
+        ),
+        "keep_rate_26w": column(
+            "Float64",
+            "発売26週以内で週販steady_threshold_units以上を維持した週の比率",
+            null_meaning="観測週数が26週未満",
+        ),
+        "keep_rate_52w": column(
+            "Float64",
+            "発売52週以内で週販steady_threshold_units以上を維持した週の比率",
+            null_meaning="観測週数が52週未満",
+        ),
+        "top4_share_52w": column(
+            "Float64",
+            "発売52週以内の合計台数に対する上位4週の占有率",
+            null_meaning="観測週数が52週未満",
+        ),
+        "gini_52w": column(
+            "Float64",
+            "発売52週以内の週次販売台数ジニ係数",
+            null_meaning="観測週数が52週未満",
+        ),
+        "gini_horizon": column("Float64", "評価窓horizon_weeks以内の週次販売台数ジニ係数"),
+        "sa_h2_h1_52w": column(
+            "Float64",
+            "1年目後半（26..51週）と前半（4..25週）の季節調整済み週販中央値比",
+            null_meaning="観測週数が52週未満または前半中央値 <= 0",
+        ),
+        "yoy_same_season": column(
+            "Float64",
+            "初動4週を除外した2年目同季節比（64週未満時は前半/後半中央値比）",
+            null_meaning="比較基準となる前半の合計または中央値が0以下",
+        ),
+        "tier_label": column(
+            "String",
+            "winner_threshold_units基準および除外設定に基づくハード分類ラベル",
+        ),
+        "pred_human_units": column(
+            "Float64",
+            "log10(cum_horizon)単変量対数回帰による予測累計台数",
+            unit="台",
+            null_meaning="成熟ハード数が4未満または回帰が退化した場合",
+        ),
+        "pred_ai_units": column(
+            "Float64",
+            "累計・同季節YoY・ジニ係数の3変数対数回帰による予測累計台数",
+            unit="台",
+            null_meaning="成熟ハード数が4未満または共線性等により回帰不能な場合",
+        ),
+        "ape_human": column(
+            "Float64",
+            "pred_human_unitsの絶対誤差率 |pred - total| / total",
+            null_meaning="pred_human_unitsがnullまたはtotal_units <= 0",
+        ),
+        "ape_ai": column(
+            "Float64",
+            "pred_ai_unitsの絶対誤差率 |pred - total| / total",
+            null_meaning="pred_ai_unitsがnullまたはtotal_units <= 0",
+        ),
+    },
+    ["hw"],
+    grain="ハード（delta_week=0から収録された分析対象ハード）",
+    semantics=[
+        "成熟ハード数が4未満の場合はLOOCV予測列・APE列がすべてnullになる",
+        "exclude_in_progress_hwで指定したハードはis_mature=Falseとなり成熟全機種学習モデルで予測する",
+    ],
+    related=["function:summarize_early_lifecycle_features"],
+)
+
+DATASETS["ma52w_drawdown_ts"] = dataset(
+    "ma52w_drawdown_ts",
+    "min_delta_week以降の52週移動平均ピークと下落率の時系列データ",
+    {
+        **SALES_COLUMNS,
+        "running_peak_ma52w": column(
+            "Int64",
+            "min_delta_week以降における同一ハード内のma52w累積最高値",
+            unit="台",
+        ),
+        "ma52w_drawdown": column(
+            "Float64",
+            "累積最高ma52wからの下落率（1 - ma52w / running_peak_ma52w）",
+        ),
+    },
+    ["weekly_id"],
+    grain="ハード × 集計期間（min_delta_week以降・ma52w非null）",
+    semantics=["ma52wがnullまたはNaNの週とdelta_week < min_delta_weekの週は除外される"],
+    related=[
+        "dataset:ma52w_drawdown_summary",
+        "function:evaluate_ma52w_drawdown_turning_points",
+    ],
+)
+
+DATASETS["ma52w_drawdown_summary"] = dataset(
+    "ma52w_drawdown_summary",
+    "52週移動平均の不可逆減衰ライン到達とV字回復有無のハード別サマリ",
+    {
+        "hw": SALES_COLUMNS["hw"],
+        "crossed_threshold": column(
+            "Boolean", "ma52w_drawdownがdrawdown_threshold以上に到達したか否か"
+        ),
+        "trigger_date": column(
+            "Date",
+            "初めてdrawdown_threshold以上に到達した集計日",
+            null_meaning="閾値未到達の場合",
+        ),
+        "trigger_delta_week": column(
+            "Int64",
+            "初めてdrawdown_threshold以上に到達した経過週",
+            unit="週",
+            null_meaning="閾値未到達の場合",
+        ),
+        "peak_before_trigger": column(
+            "Int64",
+            "閾値到達時点（未到達なら最終時点）の累積最高ma52w",
+            unit="台",
+        ),
+        "max_ma52w_after": column(
+            "Int64",
+            "閾値到達後（未到達なら最終時点）の最大ma52w",
+            unit="台",
+        ),
+        "max_after_date": column("Date", "max_ma52w_afterを記録した集計日"),
+        "recovered_new_peak": column(
+            "Boolean",
+            "閾値到達後にpeak_before_trigger * (1 + recovery_margin)超へ回復したか",
+        ),
+        "outcome_label": column("String", "不可逆減衰・V字回復・未到達の判定ラベル"),
+    },
+    ["hw"],
+    grain="ハード（min_delta_week以降に12週以上の有効データがあるハード）",
+    related=[
+        "dataset:ma52w_drawdown_ts",
+        "function:evaluate_ma52w_drawdown_turning_points",
+    ],
+)
+
+DATASETS["sales_spike_events"] = dataset(
+    "sales_spike_events",
+    "季節調整済み週販の急騰イベントと事後ベースライン・レジームシフト指標",
+    {
+        "hw": SALES_COLUMNS["hw"],
+        "report_date": SALES_COLUMNS["report_date"],
+        "delta_week": column("Int64", "スパイク発生週の経過週", unit="週"),
+        "spike_units": column("Int64", "スパイク発生週の実売台数（丸め整数）", unit="台"),
+        "pre_base_sa": column(
+            "Float64", "直前pre_window週間の季節調整済み週販中央値", unit="台/週"
+        ),
+        "spike_ratio": column("Float64", "スパイク当週のsa_units / pre_base_sa倍率"),
+        "w23_retention_ratio": column(
+            "Float64", "t+2〜t+3週の季節調整済み週販中央値 / pre_base_sa倍率"
+        ),
+        "regime_lift_ratio": column(
+            "Float64", "t+4以降post_window週間の季節調整済み週販中央値 / pre_base_sa倍率"
+        ),
+        "event_category": column("String", "周辺注釈テキストから分類したイベント種別"),
+        "annotation": column(
+            "String", "t-1〜t+1週のlevel<=3注釈結合文字列（該当なし時は代替文言）"
+        ),
+    },
+    ["hw", "report_date"],
+    grain="ハード × スパイク発生集計日",
+    related=["function:detect_sales_spikes_and_regime_shifts"],
+)
+
+DATASETS["annual_momentum_panel"] = dataset(
+    "annual_momentum_panel",
+    "通年稼働ハード×暦年のGW累計・年間実績・秋春季節調整比パネル",
+    {
+        "hw": SALES_COLUMNS["hw"],
+        "year": SALES_COLUMNS["year"],
+        "maker_name": SALES_COLUMNS["maker_name"],
+        "n_weeks": column("UInt32", "当該ハード×暦年の収録週数", unit="週"),
+        "min_dw": column("Int32", "当該ハード×暦年の最小delta_week", unit="週"),
+        "annual_units": column("Int64", "暦年合計の販売台数", unit="台"),
+        "gw_cum_units": column(
+            "Int64", "年初からyday <= gw_yday_cutoffまでの販売台数累計", unit="台"
+        ),
+        "spring_sa_median": column(
+            "Float64",
+            "2〜4月の季節調整済み週販中央値",
+            unit="台/週",
+            null_meaning="2〜4月のレコードが存在しない",
+        ),
+        "autumn_sa_median": column(
+            "Float64",
+            "10〜11月の季節調整済み週販中央値",
+            unit="台/週",
+            null_meaning="10〜11月のレコードが存在しない",
+        ),
+        "nov_dec_units": column("Int64", "11〜12月の合計販売台数", unit="台"),
+        "gw_to_annual_mult": column("Float64", "annual_units / gw_cum_units の年間倍率"),
+        "autumn_spring_sa_ratio": column(
+            "Float64",
+            "autumn_sa_median / spring_sa_median の秋春実力比",
+            null_meaning="春または秋が欠測、あるいはspring_sa_median <= 0",
+        ),
+        "nov_dec_share": column("Float64", "nov_dec_units / annual_units の年末構成比"),
+    },
+    ["hw", "year"],
+    grain="ハード × 暦年（通年稼働年）",
+    related=[
+        "dataset:annual_momentum_transitions",
+        "function:summarize_annual_momentum_transitions",
+    ],
+)
+
+DATASETS["annual_momentum_transitions"] = dataset(
+    "annual_momentum_transitions",
+    "連続する通年稼働ハード×暦年の翌年販売台数・YoY・モメンタム遷移テーブル",
+    {
+        **DATASETS["annual_momentum_panel"]["columns"],
+        "next_annual_units": column("Int64", "翌暦年の年間販売台数", unit="台"),
+        "next_year_yoy": column("Float64", "next_annual_units / annual_units の翌年YoY"),
+        "momentum_regime": column(
+            "String",
+            "秋春実力比に基づくモメンタム分類ラベル",
+            null_meaning="autumn_spring_sa_ratioがnullの場合",
+        ),
+    },
+    ["hw", "year"],
+    grain="ハード × 暦年（翌年も通年稼働条件を満たした年）",
+    related=[
+        "dataset:annual_momentum_panel",
+        "function:summarize_annual_momentum_transitions",
+    ],
+)
