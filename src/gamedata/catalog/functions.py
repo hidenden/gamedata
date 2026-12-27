@@ -209,9 +209,42 @@ FUNCTIONS = {
             "gw_yday_cutoff（既定130）までのGW累計と、春（2〜4月）・秋（10〜11月）の季節調整済み週販中央値比を算出する",
         ],
     ),
+    "load_famitsu_sku_logs": (
+        "famitsu_logs",
+        "database/update/logs 配下のファミ通生ログからモデル別（SKU別）週販をロード",
+        None,
+        "famitsu_sku_logs",
+        [],
+        [
+            "ファイル名ではなく本文末尾の『集計期間は...』注記から begin_date / report_date を厳密に特定する",
+            "同一 report_date の重複ファイルは .log を .txt より優先する",
+            "hw（単一strまたはSequence[str]）・begin・end で任意に絞り込み可能",
+            "DBの adjust_units 補正は含まない生ログ値のため、ハード合算の正値は dataset:hard_sales を参照する",
+        ],
+    ),
+    "aggregate_daily_to_famitsu_weekly": (
+        "util",
+        "日次の外部時系列データ（買取価格・為替等）をファミ通週次（月〜日、末尾日曜=report_date）へ集計",
+        None,
+        None,
+        [],
+        [
+            "date_col（Date/Datetime/ISO String）から月曜始まりの日曜末日（report_date）と begin_date を算出し、obs_days と指定統計量を集計する",
+            "value_cols 省略時は date_col・group_by 以外の全数値列を自動集計する",
+            "group_by を指定するとモデル別・通貨別などの単位で同時集計できる",
+            "first / last は date_col 昇順で評価されるため、入力が未ソートでも決定論的に動作する",
+        ],
+    ),
 }
 
 _EXTRA_FUNCTION_RELATED = {
+    "load_famitsu_sku_logs": [
+        "guide:famitsu_raw_logs",
+        "dataset:hard_sales",
+    ],
+    "aggregate_daily_to_famitsu_weekly": [
+        "dataset:hard_sales",
+    ],
     "add_seasonal_adjusted_units": [
         "dataset:seasonal_index_table",
         "dataset:hard_sales",
@@ -283,11 +316,12 @@ def describe_function(name, params=None):
         signature=f"{name}{signature}",
         parameters=parameters,
         input_dataset=f"dataset:{input_ds}" if input_ds else None,
-        output_dataset=f"dataset:{output_ds}",
+        output_dataset=f"dataset:{output_ds}" if output_ds else None,
         output_variants=variants,
         required_columns=required,
         semantics=semantics,
         source=f"src/gamedata/{module}.py",
-        related=[f"dataset:{output_ds}", *_EXTRA_FUNCTION_RELATED.get(name, [])],
+        related=([f"dataset:{output_ds}"] if output_ds else [])
+        + list(_EXTRA_FUNCTION_RELATED.get(name, [])),
         docstring=inspect.getdoc(fn),
     )

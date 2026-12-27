@@ -152,8 +152,12 @@ from .icons import (
     get_icon_html,
     has_icon,
 )
+from .famitsu_logs import (
+    load_famitsu_sku_logs,
+)
 from .util import (
     # Utility functions can be added here
+    aggregate_daily_to_famitsu_weekly,
     report_begin,
     weeks_before,
     years_ago,

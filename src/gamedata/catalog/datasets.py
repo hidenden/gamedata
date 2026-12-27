@@ -661,3 +661,49 @@ DATASETS["annual_momentum_transitions"] = dataset(
         "function:summarize_annual_momentum_transitions",
     ],
 )
+
+DATASETS["famitsu_sku_logs"] = dataset(
+    "famitsu_sku_logs",
+    "database/update/logs 配下のファミ通生ログから抽出したモデル別（SKU別）週販データ",
+    {
+        "begin_date": column("Date", "集計開始日（本文末尾の集計期間注記から抽出）"),
+        "report_date": column("Date", "集計終了日（通常日曜日。ファイル名ではなく注記から抽出）"),
+        "period_date": column("Int16", "集計日数（通常7日、合併号は14日）", unit="日"),
+        "hw": column(
+            "String",
+            "hard_sales に対応する親ハード識別子（PS5/NSW/NS2/XSX/PS4）",
+            null_meaning="既知の集約マップに含まれない未知のSKU名",
+        ),
+        "sku": column("String", "表記ゆれを正規化したモデル名（SKU名）"),
+        "units": column("Int64", "当該SKUの期間販売台数（生ログ記載値）", unit="台"),
+        "sum_units": column(
+            "Int64",
+            "当該SKUの累計販売台数（生ログの『万』表記を整数展開）",
+            unit="台",
+            null_meaning="ログ行に累計記載がない場合",
+        ),
+        "hw_units": column(
+            "Int64",
+            "同一 report_date × hw 内の生ログSKU合計台数",
+            unit="台",
+            null_meaning="hwがnullの場合",
+        ),
+        "sku_share_pct": column(
+            "Float64",
+            "同一 report_date × hw 内での当該SKU構成比（%）",
+            unit="%",
+            null_meaning="hw_unitsがnullまたは0以下の場合",
+        ),
+        "source_url": column(
+            "String",
+            "生ログ1行目のファミ通元記事URL",
+            null_meaning="URL行が記載されていない場合",
+        ),
+        "log_file": column("String", "読み込み元のログファイル名"),
+    },
+    ["report_date", "sku"],
+    grain="集計期間 × モデル（SKU）",
+    source="database/update/logs/ → load_famitsu_sku_logs()",
+    source_code=["src/gamedata/famitsu_logs.py"],
+    related=["dataset:hard_sales", "guide:famitsu_raw_logs", "function:load_famitsu_sku_logs"],
+)

@@ -76,5 +76,10 @@ def famitsu_raw_logs_guide() -> dict:
         hardware_aggregation_map=deepcopy(_HARDWARE_AGGREGATION_MAP),
         weekly_report_usage=list(_WEEKLY_REPORT_USAGE),
         caveats=list(_CAVEATS),
-        related=["dataset:hard_sales", "function:load_hard_sales"],
+        related=[
+            "dataset:hard_sales",
+            "dataset:famitsu_sku_logs",
+            "function:load_hard_sales",
+            "function:load_famitsu_sku_logs",
+        ],
     )
