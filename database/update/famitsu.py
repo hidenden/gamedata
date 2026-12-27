@@ -183,12 +183,12 @@ def extract_date_range(date_strings: List[str]) -> Tuple[datetime, datetime]:
     match = False
     for ds in reversed(date_strings):
         if match := re.search(
-            r"(\d{4}年\d{1,2}月\d{1,2}日)～(\d{1,2}月\d{1,2}日|\d{4}年\d{1,2}月\d{1,2}日)",
+            r"(\d{4}年\d{1,2}月\d{1,2}日)[～〜](\d{1,2}月\d{1,2}日|\d{4}年\d{1,2}月\d{1,2}日)",
             ds,
         ):
             break
         if match := re.search(
-            r"(\d{4}年\d{1,2}月\d{1,2}日)～年(\d{1,2}月\d{1,2}日)", ds
+            r"(\d{4}年\d{1,2}月\d{1,2}日)[～〜]年(\d{1,2}月\d{1,2}日)", ds
         ):
             # 2026/01/22のミス表記対応
             break
@@ -205,10 +205,14 @@ def extract_date_range(date_strings: List[str]) -> Tuple[datetime, datetime]:
     if "年" in end_date_str:
         end_date = datetime.strptime(end_date_str, "%Y年%m月%d日")
     else:
-        # 開始日の年を使用して終了日を補完
+        # 開始日の年を使用して終了日を補完し、年跨ぎ（終了日 < 開始日）なら翌年へ繰り上げる
         end_date = datetime.strptime(
             f"{start_date.year}年{end_date_str}", "%Y年%m月%d日"
         )
+        if end_date < start_date:
+            end_date = datetime.strptime(
+                f"{start_date.year + 1}年{end_date_str}", "%Y年%m月%d日"
+            )
 
     return start_date, end_date
 

@@ -8,8 +8,13 @@ from .functions import FUNCTIONS, describe_function
 from .models import SCHEMA_VERSION, record
 from .recipes import RECIPES
 from .annotation_levels import annotation_level_policy
+from .famitsu_logs import famitsu_raw_logs_guide
 
 KINDS = ("dataset", "column", "function", "recipe", "guide")
+_GUIDE_PROVIDERS = {
+    "annotation_levels": annotation_level_policy,
+    "famitsu_raw_logs": famitsu_raw_logs_guide,
+}
 
 
 def describe(id, *, sections=None, params=None):
@@ -40,8 +45,8 @@ def describe(id, *, sections=None, params=None):
         result = describe_function(name, params)
     elif kind == "recipe":
         result = RECIPES[name]
-    elif kind == "guide" and name == "annotation_levels":
-        result = annotation_level_policy()
+    elif kind == "guide" and name in _GUIDE_PROVIDERS:
+        result = _GUIDE_PROVIDERS[name]()
     else:
         raise KeyError(id)
     if sections is not None:
@@ -64,8 +69,9 @@ def _entries():
         yield f"function:{name}", "function", info[1]
     for info in RECIPES.values():
         yield info["id"], "recipe", info["summary"]
-    policy = annotation_level_policy()
-    yield policy["id"], "guide", policy["summary"]
+    for provider in _GUIDE_PROVIDERS.values():
+        guide = provider()
+        yield guide["id"], "guide", guide["summary"]
 
 
 def search(query, *, kind=None, limit=10):
@@ -128,6 +134,10 @@ def overview():
             {"id": DATASETS[k]["id"], "summary": DATASETS[k]["summary"]}
             for k in ("hard_sales", "hard_info", "hard_annotation")
         ],
+        "guides": [
+            {"id": g["id"], "summary": g["summary"]}
+            for g in (provider() for provider in _GUIDE_PROVIDERS.values())
+        ],
         "categories": [
             "ロード",
             "期間・機種抽出",
@@ -138,6 +148,7 @@ def overview():
         "coverage": {
             "functions": len(FUNCTIONS),
             "datasets": len(DATASETS),
+            "guides": len(_GUIDE_PROVIDERS),
             "note": "初期版は主要関数のみ登録。未登録はライブラリに存在しないという意味ではない",
         },
         "rules": [
@@ -146,12 +157,14 @@ def overview():
             "月次・年次はreport_dateの所属期間。会計年度は4月始まりの期末年",
             "欠測は販売ゼロとは限らない。最新月・年は途中の場合がある",
             "注釈との結合で販売行が増殖する可能性がある",
+            "ハードのモデル別内訳や元記事URL・集計期間注記はdatabase/update/logs/を参照（guide:famitsu_raw_logs）",
         ],
         "next_calls": [
             "catalog.inspect_frame(hard_sales_all_df, dataset='hard_sales')",
             "catalog.search('発売からの累計を比較')",
             "catalog.describe('dataset:hard_sales')",
             "catalog.annotation_level_policy()",
+            "catalog.describe('guide:famitsu_raw_logs')",
         ],
         "usage": "from gamedata import catalog; print(catalog.render(catalog.overview()))",
     }

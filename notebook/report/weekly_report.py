@@ -75,21 +75,63 @@ def report_setup(hard_sales_all_df: pl.DataFrame, is_publish):
 
     config = get_config(hard_sales_all_df)
     report_date: datetime = config["date"]
+    report_sales_df: pl.DataFrame = hard_sales_all_df.filter(
+        pl.col("report_date") <= report_date.date()
+    )
 
     def show_title(d: datetime):
         last_updated_str = d.strftime("%Y-%m-%d")
         mode: str = "**DRAFT**" if not is_publish else ""
         return mo.md(f"# 国内ゲームハード週販レポート ({last_updated_str}) {mode}")
 
+    def recent_hw_years(hw: str, max_years: int = 3) -> list[int]:
+        start_year = report_date.year - max_years + 1
+        years = (
+            report_sales_df.filter(
+                (pl.col("hw") == hw)
+                & (pl.col("year") >= start_year)
+                & (pl.col("year") <= report_date.year)
+            )
+            .select("year")
+            .unique()
+            .sort("year")
+            .to_series()
+            .to_list()
+        )
+        return [int(y) for y in years]
+
+    def format_years_label(years: list[int]) -> str:
+        return ", ".join(f"{y}年" for y in years)
+
+    def build_monthly_yoy_table(pivot_df: pl.DataFrame) -> pl.DataFrame:
+        this_year = str(report_date.year)
+        prev_year = str(report_date.year - 1)
+        drop_year = str(report_date.year - 2)
+        df = pivot_df.sort("month").drop(drop_year, strict=False)
+        ordered_cols = ["month"] + [c for c in (prev_year, this_year) if c in df.columns]
+        ordered_cols += [c for c in df.columns if c not in ordered_cols]
+        df = df.select(ordered_cols)
+        if this_year in df.columns and prev_year in df.columns:
+            df = df.with_columns(YoY=pl.col(this_year) / pl.col(prev_year))
+        return df
+
     [ns2_info, ps5_info, nsw_info] = g.hard_sales_summary(
-        hard_sales_all_df, hw=["NS2", "PS5", "NSW"]
+        report_sales_df, hw=["NS2", "PS5", "NSW"]
     )
-    return ns2_info, report_date, show_title
+    return (
+        build_monthly_yoy_table,
+        format_years_label,
+        ns2_info,
+        recent_hw_years,
+        report_date,
+        report_sales_df,
+        show_title,
+    )
 
 
 @app.cell
-def _(hard_sales_all_df: pl.DataFrame):
-    _df_latest = g.extract_latest(hard_sales_all_df, 1)
+def _(report_sales_df: pl.DataFrame):
+    _df_latest = g.extract_latest(report_sales_df, 1)
     switch2_latest = _df_latest.filter(pl.col("hw") == "NS2").row(0, named=True)
     switch_latest = _df_latest.filter(pl.col("hw") == "NSW").row(0, named=True)
     ps5_latest = _df_latest.filter(pl.col("hw") == "PS5").row(0, named=True)
@@ -221,39 +263,44 @@ def md_yearly_cumulative_comparison_1():
 
 
 @app.cell(hide_code=True)
-def md_ps5_yearly_cumulative_title(ps5_img):
+def md_ps5_yearly_cumulative_title(
+    format_years_label,
+    ps5_img,
+    recent_hw_years,
+):
+    _years_label = format_years_label(recent_hw_years("PS5"))
     mo.md(f"""
-    ### {ps5_img}PlayStation 5(2024年, 2025年, 2026年)
+    ### {ps5_img}PlayStation 5({_years_label})
     """)
 
 
 @app.cell
 def ps5_yearly_cumulative_chart(
     ps5_latest,
+    recent_hw_years,
     report_date: datetime,
     year_end_forecast_df,
 ):
+    _hw_years = [("PS5", _y) for _y in recent_hw_years("PS5")]
     _chart = g.chart_line_ycumulative_by_hw_year(
-        hw_years=[("PS5", 2024), ("PS5", 2025), ("PS5", 2026)],
+        hw_years=_hw_years,
         annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
-    _y2 = year_end_forecast_df.filter(pl.col("hw") == "PS5").row(0, named=True)[
-        "forecast_period_units"
-    ]
-
-    _chart = g.chart_line_guide(
-        _chart,
-        x=ps5_latest["report_date"].timetuple().tm_yday,
-        y=_df.filter(pl.col("report_date") == ps5_latest["report_date"]).row(
-            0, named=True
-        )["yearly_sum_units"],
-        x2=date(report_date.year, 12, 31).timetuple().tm_yday,
-        y2=_y2,
-        stroke=[3, 2],
-        size=2,
-        color="#ff000080",
-    )
+    _latest_rows = _df.filter(pl.col("report_date") == ps5_latest["report_date"])
+    _forecast_rows = year_end_forecast_df.filter(pl.col("hw") == "PS5")
+    if not _latest_rows.is_empty() and not _forecast_rows.is_empty():
+        _y2 = _forecast_rows.row(0, named=True)["forecast_period_units"]
+        _chart = g.chart_line_guide(
+            _chart,
+            x=ps5_latest["report_date"].timetuple().tm_yday,
+            y=_latest_rows.row(0, named=True)["yearly_sum_units"],
+            x2=date(report_date.year, 12, 31).timetuple().tm_yday,
+            y2=_y2,
+            stroke=[3, 2],
+            size=2,
+            color="#ff000080",
+        )
     ps5_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[ps5_yearly_cumulative_chart], justify="start")
 
@@ -287,39 +334,44 @@ def _():
 
 
 @app.cell(hide_code=True)
-def md_switch_yearly_cumulative_title(nsw_img):
+def md_switch_yearly_cumulative_title(
+    format_years_label,
+    nsw_img,
+    recent_hw_years,
+):
+    _years_label = format_years_label(recent_hw_years("NSW"))
     mo.md(f"""
-    ### {nsw_img}Switch(2024年, 2025年, 2026年)
+    ### {nsw_img}Switch({_years_label})
     """)
 
 
 @app.cell
 def switch_yearly_cumulative_chart(
+    recent_hw_years,
     report_date: datetime,
     switch_latest,
     year_end_forecast_df,
 ):
+    _hw_years = [("NSW", _y) for _y in recent_hw_years("NSW")]
     _chart = g.chart_line_ycumulative_by_hw_year(
-        hw_years=[("NSW", 2024), ("NSW", 2025), ("NSW", 2026)],
+        hw_years=_hw_years,
         annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
-    _y2 = year_end_forecast_df.filter(pl.col("hw") == "NSW").row(0, named=True)[
-        "forecast_period_units"
-    ]
-
-    _chart = g.chart_line_guide(
-        _chart,
-        x=switch_latest["report_date"].timetuple().tm_yday,
-        y=_df.filter(pl.col("report_date") == switch_latest["report_date"]).row(
-            0, named=True
-        )["yearly_sum_units"],
-        x2=date(report_date.year, 12, 31).timetuple().tm_yday,
-        y2=_y2,
-        stroke=[3, 2],
-        size=2,
-        color="#ff000080",
-    )
+    _latest_rows = _df.filter(pl.col("report_date") == switch_latest["report_date"])
+    _forecast_rows = year_end_forecast_df.filter(pl.col("hw") == "NSW")
+    if not _latest_rows.is_empty() and not _forecast_rows.is_empty():
+        _y2 = _forecast_rows.row(0, named=True)["forecast_period_units"]
+        _chart = g.chart_line_guide(
+            _chart,
+            x=switch_latest["report_date"].timetuple().tm_yday,
+            y=_latest_rows.row(0, named=True)["yearly_sum_units"],
+            x2=date(report_date.year, 12, 31).timetuple().tm_yday,
+            y2=_y2,
+            stroke=[3, 2],
+            size=2,
+            color="#ff000080",
+        )
     switch_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch_yearly_cumulative_chart], justify="start")
 
@@ -346,39 +398,44 @@ def md_switch_yearly():
 
 
 @app.cell(hide_code=True)
-def switch2_yearly_cumulative_title(ns2_img):
+def switch2_yearly_cumulative_title(
+    format_years_label,
+    ns2_img,
+    recent_hw_years,
+):
+    _years_label = format_years_label(recent_hw_years("NS2"))
     mo.md(f"""
-    ### {ns2_img}Switch2(2025年, 2026年)
+    ### {ns2_img}Switch2({_years_label})
     """)
 
 
 @app.cell
 def switch2_yearly_cumulative_chart(
+    recent_hw_years,
     report_date: datetime,
     switch2_latest,
     year_end_forecast_df,
 ):
+    _hw_years = [("NS2", _y) for _y in recent_hw_years("NS2")]
     _chart = g.chart_line_ycumulative_by_hw_year(
-        hw_years=[("NS2", 2025), ("NS2", 2026)],
+        hw_years=_hw_years,
         annotation_level=3,
     )
     _df = mo.ui.altair_chart(_chart).dataframe
-    _y2 = year_end_forecast_df.filter(pl.col("hw") == "NS2").row(0, named=True)[
-        "forecast_period_units"
-    ]
-
-    _chart = g.chart_line_guide(
-        _chart,
-        x=switch2_latest["report_date"].timetuple().tm_yday,
-        y=_df.filter(pl.col("report_date") == switch2_latest["report_date"]).row(
-            0, named=True
-        )["yearly_sum_units"],
-        x2=date(report_date.year, 12, 31).timetuple().tm_yday,
-        y2=_y2,
-        stroke=[3, 2],
-        size=2,
-        color="#ffa00080",
-    )
+    _latest_rows = _df.filter(pl.col("report_date") == switch2_latest["report_date"])
+    _forecast_rows = year_end_forecast_df.filter(pl.col("hw") == "NS2")
+    if not _latest_rows.is_empty() and not _forecast_rows.is_empty():
+        _y2 = _forecast_rows.row(0, named=True)["forecast_period_units"]
+        _chart = g.chart_line_guide(
+            _chart,
+            x=switch2_latest["report_date"].timetuple().tm_yday,
+            y=_latest_rows.row(0, named=True)["yearly_sum_units"],
+            x2=date(report_date.year, 12, 31).timetuple().tm_yday,
+            y2=_y2,
+            stroke=[3, 2],
+            size=2,
+            color="#ffa00080",
+        )
     switch2_yearly_cumulative_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[switch2_yearly_cumulative_chart], justify="start")
 
@@ -427,19 +484,14 @@ def switch2_monthly_sales_chart(report_date: datetime):
         g.chart_bar_hwsales_by_year(begin=_begin, end=_end, hw="NS2")
     )
     ns2_df = switch2_monthly_bar.dataframe
-    ns2_df_pivot = ns2_df.pivot(index="month", on="year", values="monthly_units")
+    ns2_df_pivot = ns2_df.pivot(index="month", on="year", values="monthly_units").sort("month")
     mo.vstack(items=[switch2_monthly_bar], justify="start")
     return (ns2_df_pivot,)
 
 
 @app.cell
-def switch2_monthly_sales_table(ns2_df_pivot, report_date: datetime):
-    _this_year = report_date.year
-    # my_ns2_df2 = ns2_df_pivot.drop(str(_this_year - 2))
-    my_ns2_df2 = ns2_df_pivot
-    my_ns2_df2 = my_ns2_df2.with_columns(
-        YoY=pl.col(str(_this_year)) / pl.col(str(_this_year - 1))
-    )
+def switch2_monthly_sales_table(build_monthly_yoy_table, ns2_df_pivot):
+    my_ns2_df2 = build_monthly_yoy_table(ns2_df_pivot)
     g.style_df(g.rename_columns(my_ns2_df2))
 
 
@@ -465,18 +517,14 @@ def switch_monthly_sales_chart(report_date: datetime):
         g.chart_bar_hwsales_by_year(begin=_begin, end=_end, hw="NSW", ymax=480000)
     )
     ns_df = switch_monthly_bar.dataframe
-    ns_df_pivot = ns_df.pivot(index="month", on="year", values="monthly_units")
+    ns_df_pivot = ns_df.pivot(index="month", on="year", values="monthly_units").sort("month")
     mo.vstack(items=[switch_monthly_bar], justify="start")
     return (ns_df_pivot,)
 
 
 @app.cell
-def switch_monthly_sales_table(ns_df_pivot, report_date: datetime):
-    _this_year = report_date.year
-    my_ns_df2 = ns_df_pivot.drop(str(_this_year - 2))
-    my_ns_df2 = my_ns_df2.with_columns(
-        YoY=pl.col(str(_this_year)) / pl.col(str(_this_year - 1))
-    )
+def switch_monthly_sales_table(build_monthly_yoy_table, ns_df_pivot):
+    my_ns_df2 = build_monthly_yoy_table(ns_df_pivot)
     g.style_df(g.rename_columns(my_ns_df2))
 
 
@@ -502,18 +550,14 @@ def ps5_monthly_sales_chart(report_date: datetime):
         g.chart_bar_hwsales_by_year(begin=_begin, end=_end, hw="PS5", ymax=480000)
     )
     ps5_df = ps5_monthly_bar.dataframe
-    ps5_df_pivot = ps5_df.pivot(index="month", on="year", values="monthly_units")
+    ps5_df_pivot = ps5_df.pivot(index="month", on="year", values="monthly_units").sort("month")
     mo.vstack(items=[ps5_monthly_bar], justify="start")
     return (ps5_df_pivot,)
 
 
 @app.cell
-def ps5_monthly_sales_table(ps5_df_pivot, report_date: datetime):
-    _this_year = report_date.year
-    my_ps5_df2 = ps5_df_pivot.drop(str(_this_year - 2))
-    my_ps5_df2 = my_ps5_df2.with_columns(
-        YoY=pl.col(str(_this_year)) / pl.col(str(_this_year - 1))
-    )
+def ps5_monthly_sales_table(build_monthly_yoy_table, ps5_df_pivot):
+    my_ps5_df2 = build_monthly_yoy_table(ps5_df_pivot)
     g.style_df(g.rename_columns(my_ps5_df2))
 
 
@@ -539,18 +583,14 @@ def xsx_monthly_sales_chart(report_date: datetime):
         g.chart_bar_hwsales_by_year(begin=_begin, end=_end, hw="XSX")
     )
     xsx_df = xsx_monthly_bar.dataframe
-    xsx_df_pivot = xsx_df.pivot(index="month", on="year", values="monthly_units")
+    xsx_df_pivot = xsx_df.pivot(index="month", on="year", values="monthly_units").sort("month")
     mo.vstack(items=[xsx_monthly_bar], justify="start")
     return (xsx_df_pivot,)
 
 
 @app.cell
-def xsx_monthly_sales_table(report_date: datetime, xsx_df_pivot):
-    _this_year = report_date.year
-    my_xsx_df2 = xsx_df_pivot.drop(str(_this_year - 2))
-    my_xsx_df2 = my_xsx_df2.with_columns(
-        YoY=pl.col(str(_this_year)) / pl.col(str(_this_year - 1))
-    )
+def xsx_monthly_sales_table(build_monthly_yoy_table, xsx_df_pivot):
+    my_xsx_df2 = build_monthly_yoy_table(xsx_df_pivot)
     g.style_df(g.rename_columns(my_xsx_df2))
 
 
@@ -671,7 +711,7 @@ def ns2_cumulative_delta_chart(
     ns2_info,
     report_date: datetime,
 ):
-    _forecast_weeks = 20
+    _forecast_weeks = 26
     _target_week = ns2_info["sales_weeks"] + _forecast_weeks
     _ns2_forecast = g.forecast_52w(
         hard_sales_all_df,
@@ -742,9 +782,10 @@ def md_quarterly_title():
 
 
 @app.cell
-def quarterly_sales_chart():
+def quarterly_sales_chart(report_date: datetime):
     _c1 = g.chart_bar_yearly_by_mode(
         begin=date(2016, 1, 1),
+        end=report_date,
     )
     quarter_chart = mo.ui.altair_chart(_c1)
     mo.vstack([quarter_chart])
@@ -803,8 +844,10 @@ def md_yearly_maker_share_title():
 
 
 @app.cell
-def yearly_maker_share_chart():
-    _chart = g.chart_hbar_yearly_share_by_maker(date(2015, 1, 1), date(2026, 12, 31))
+def yearly_maker_share_chart(report_date: datetime):
+    _chart = g.chart_hbar_yearly_share_by_maker(
+        date(2015, 1, 1), date(report_date.year, 12, 31)
+    )
     share_chart = mo.ui.altair_chart(_chart)
     mo.vstack(items=[share_chart], justify="start")
 

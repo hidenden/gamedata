@@ -61,7 +61,7 @@ def test_save_sns_card_png_writes_valid_png(tmp_path: Path, monkeypatch: pytest.
     width, height = struct.unpack(">II", data[16:24])
     assert width > 0 and height > 0
     assert captured["report_date"] == datetime(2026, 11, 29)
-    assert captured["ymax"] == 90000
+    assert captured["ymax"] == report_charts.WEEKLY_SALES_TREND_2_YMAX
 
 
 def test_build_weekly_sales_trend_2_chart_passes_ymax(monkeypatch: pytest.MonkeyPatch):
@@ -76,5 +76,26 @@ def test_build_weekly_sales_trend_2_chart_passes_ymax(monkeypatch: pytest.Monkey
     report_charts.build_weekly_sales_trend_2_chart(datetime(2026, 12, 13))
     report_charts.build_weekly_sales_trend_2_chart(datetime(2026, 12, 13), ymax=120000)
 
-    assert calls[0]["ymax"] == 90000
+    assert calls[0]["ymax"] == report_charts.WEEKLY_SALES_TREND_2_YMAX
     assert calls[1]["ymax"] == 120000
+    assert calls[0]["begin"] == datetime(2026, 1, 1)
+
+
+def test_build_weekly_sales_trend_2_chart_uses_report_begin_across_year_boundary(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    calls: list[dict[str, object]] = []
+
+    def fake_chart_line_sales(**kwargs):
+        calls.append(kwargs)
+        return "chart"
+
+    monkeypatch.setattr(report_charts.g, "chart_line_sales", fake_chart_line_sales)
+
+    report_charts.build_weekly_sales_trend_2_chart(datetime(2026, 12, 20))
+    report_charts.build_weekly_sales_trend_2_chart(datetime(2027, 1, 3))
+
+    assert calls[0]["begin"] == datetime(2026, 1, 1)
+    assert calls[0]["end"] == datetime(2026, 12, 20)
+    assert calls[1]["begin"] == datetime(2026, 4, 1)
+    assert calls[1]["end"] == datetime(2027, 1, 3)

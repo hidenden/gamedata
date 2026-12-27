@@ -53,6 +53,7 @@ def marimo_export_html(input_path: Path, output_path: Path) -> None:
     ]
     result = subprocess.run(cmd, cwd=REPORT_DIR, capture_output=True, text=True)
     if result.returncode != 0:
+        output_path.unlink(missing_ok=True)
         raise RuntimeError(f"Marimo export failed: {result.stderr}")
 
 
@@ -181,6 +182,35 @@ def save_soup(soup: BeautifulSoup, config: dict[str, Any], public_dir: Path = PU
     return report_path
 
 
+def _collapse_year_section(section_html: str) -> str:
+    """既存の year-section HTML を折りたたみ状態（aria-expanded="false" + hidden）にする。"""
+    collapsed = re.sub(
+        r'aria-expanded="true"',
+        'aria-expanded="false"',
+        section_html,
+    )
+    collapsed = re.sub(
+        r'(<ul\s+id="year-\d{4}"(?![^>]*\bhidden\b)[^>]*)(>)',
+        r"\1 hidden\2",
+        collapsed,
+    )
+    return collapsed
+
+
+def _insert_li_sorted(ul_body: str, new_li: str, yyyymmdd: str) -> str:
+    """<ul> 内の既存 <li> と日付（YYYYMMDD）を比較して昇順位置へ挿入する。"""
+    li_pattern = re.compile(
+        r'^[ \t]*<li><a href="\d{4}/weekly_report_(\d{8})\.html">.*?</a></li>[ \t]*\n?',
+        re.MULTILINE,
+    )
+    for match in li_pattern.finditer(ul_body):
+        if match.group(1) > yyyymmdd:
+            return ul_body[: match.start()] + f"{new_li}\n" + ul_body[match.start() :]
+    if ul_body and not ul_body.endswith("\n"):
+        ul_body += "\n"
+    return f"{ul_body}{new_li}\n"
+
+
 def update_index_html(
     report_date: datetime,
     caption: str,
@@ -188,11 +218,15 @@ def update_index_html(
 ) -> bool:
     """public/index.html の該当年のリストへレポートリンクを冪等に追加・更新する。
 
+    新しい最新年が追加される場合は既存年セクションを自動で折りたたみ、
+    年セクションは年降順・各年内のリンクは日付昇順を維持する。
+
     Returns:
         内容が変更された場合は True、差分がなければ False。
     """
     year = report_date.year
-    href = f"{year}/weekly_report_{report_date:%Y%m%d}.html"
+    yyyymmdd = f"{report_date:%Y%m%d}"
+    href = f"{year}/weekly_report_{yyyymmdd}.html"
     label = f"{report_date:%Y.%m.%d} {caption.strip()}" if caption.strip() else f"{report_date:%Y.%m.%d}"
     escaped_label = html.escape(label)
     new_li = f'                <li><a href="{href}">{escaped_label}</a></li>'
@@ -207,34 +241,68 @@ def update_index_html(
     if existing_pattern.search(original):
         updated = existing_pattern.sub(new_li, original, count=1)
     else:
-        # 該当年の <ul id="year-YYYY" ...> ... </ul> の末尾に挿入する
+        # 該当年の <ul id="year-YYYY" ...> ... </ul> 内へ日付昇順で挿入する
         year_ul_pattern = re.compile(
-            rf'(<ul id="year-{year}"[^>]*>.*?)([ \t]*</ul>)',
+            rf'(<ul id="year-{year}"[^>]*>\n?)(.*?)([ \t]*</ul>)',
             re.DOTALL,
         )
         match = year_ul_pattern.search(original)
         if match:
-            prefix = match.group(1)
-            if not prefix.endswith("\n"):
-                prefix += "\n"
-            replacement = f"{prefix}{new_li}\n{match.group(2)}"
+            updated_body = _insert_li_sorted(match.group(2), new_li, yyyymmdd)
+            replacement = f"{match.group(1)}{updated_body}{match.group(3)}"
             updated = original[: match.start()] + replacement + original[match.end() :]
         else:
-            # 新しい年のセクションを最初の <section class="year-section"> の直前に追加する
+            # 既存の year-section 一覧を取得し、年降順の正しい位置へ新セクションを挿入する
+            section_pattern = re.compile(
+                r'([ \t]*<section class="year-section">.*?id="year-(\d{4})".*?</section>)',
+                re.DOTALL,
+            )
+            sections = list(section_pattern.finditer(original))
+            if not sections:
+                raise RuntimeError(f"Could not find year-section in {index_path}")
+
+            existing_years = [int(m.group(2)) for m in sections]
+            is_newest = year > max(existing_years)
+            expanded_attr = "true" if is_newest else "false"
+            hidden_attr = "" if is_newest else " hidden"
+
             new_section = (
                 '        <section class="year-section">\n'
                 "            <h2>\n"
-                f'                <button class="year-toggle" type="button" aria-expanded="true" aria-controls="year-{year}">{year}</button>\n'
+                f'                <button class="year-toggle" type="button" aria-expanded="{expanded_attr}" aria-controls="year-{year}">{year}</button>\n'
                 "            </h2>\n"
-                f'            <ul id="year-{year}" class="report-list">\n'
+                f'            <ul id="year-{year}" class="report-list"{hidden_attr}>\n'
                 f"{new_li}\n"
                 "            </ul>\n"
-                "        </section>\n\n"
+                "        </section>"
             )
-            section_marker = re.search(r'[ \t]*<section class="year-section">', original)
-            if not section_marker:
-                raise RuntimeError(f"Could not find year-section in {index_path}")
-            updated = original[: section_marker.start()] + new_section + original[section_marker.start() :]
+
+            base_html = original
+            if is_newest:
+                # 新しい最新年を追加するときは既存年セクションを折りたたむ
+                base_html = section_pattern.sub(
+                    lambda m: _collapse_year_section(m.group(1)),
+                    base_html,
+                )
+                sections = list(section_pattern.finditer(base_html))
+
+            insert_before = next(
+                (m for m in sections if int(m.group(2)) < year),
+                None,
+            )
+            if insert_before is not None:
+                updated = (
+                    base_html[: insert_before.start()]
+                    + f"{new_section}\n\n"
+                    + base_html[insert_before.start() :]
+                )
+            else:
+                last_section = sections[-1]
+                updated = (
+                    base_html[: last_section.end()]
+                    + f"\n\n{new_section}"
+                    + base_html[last_section.end() :]
+                )
 
     if updated == original:
         return False

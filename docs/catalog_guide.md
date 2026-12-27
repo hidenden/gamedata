@@ -32,10 +32,12 @@ scratchpadのimportは一時的なので、後の呼び出しでも必要ならi
 | 関数 | 内容 |
 | --- | --- |
 | `overview()` | ライブラリ概要、登録範囲、必読ルール、次の呼び出し例 |
-| `search(query, kind=None, limit=10)` | ID・説明の検索。kindはdataset/column/function/recipe。空文字で一覧 |
+| `search(query, kind=None, limit=10)` | ID・説明の検索。kindはdataset/column/function/recipe/guide。空文字で一覧 |
 | `describe(id, sections=None, params=None)` | 詳細定義。sectionsで返す項目を選択。paramsは関数の出力分岐に使用 |
 | `inspect_frame(df, dataset=None, profile="basic", sample_rows=0)` | 渡されたPolars DataFrameを検査 |
 | `render(result, format="markdown")` | MarkdownまたはJSON文字列に変換 |
+| `annotation_level_policy()` / `annotation_level_guidance(...)` | 注釈レベルの表示密度と記事化判断ポリシー（`guide:annotation_levels`） |
+| `famitsu_raw_logs_guide()` | `database/update/logs/` 配下のファミ通ハード集計生ログ参照ガイド（`guide:famitsu_raw_logs`） |
 
 `render()` 以外の結果はJSON化できる辞書です。`schema_version=1` はカタログ応答形式の版で、
 `overview()` の `library_version` とは別です。返却した辞書を変更しても登録定義には影響しません。
@@ -46,6 +48,7 @@ catalog.describe("column:monthly_sales.sum_units")
 catalog.describe("dataset:hard_sales", sections=["columns", "semantics"])
 catalog.describe("function:weekly_sales", params={"maker_mode": True})
 catalog.describe("function:cumulative_sales_by_delta_long", params={"mode": "month"})
+catalog.describe("guide:famitsu_raw_logs")
 ```
 
 列IDはデータセットに属します。同じ `sum_units` でも、販売の元データではDB履歴の累計、
@@ -88,7 +91,10 @@ print(catalog.render(result, format="json"))
 関数はロード3種、date_filter、sales_long、weekly_sales、monthly_sales、monthly_sales_long、
 cumulative_sales_by_delta_longの9種です。グラフ・ピボット・レポート関数は未登録です。
 
-定義は `src/gamedata/catalog/datasets.py`、関数契約は `functions.py`、分析例は `recipes.py` にあります。
+定義は `src/gamedata/catalog/datasets.py`、関数契約は `functions.py`、分析例は `recipes.py`、
+静的ガイドは `annotation_levels.py`（`guide:annotation_levels`）と `famitsu_logs.py`（`guide:famitsu_raw_logs`）にあります。
+`guide:famitsu_raw_logs` には、DBでは合算されるハードのモデル別内訳や元記事URL・集計期間注記が保存されている
+`database/update/logs/` の場所・ファイル形式・週販レポートでの参照方針を登録しています。
 出力の粒度や累計の起点が異なる場合は別データセットを登録してください。
 実関数の代表的な引数で出力スキーマを検証し、定義とのずれをテストで検出します。
 説明文は明示的に保守し、docstringや列名だけから意味を自動推測しません。

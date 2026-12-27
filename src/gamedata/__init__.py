@@ -75,6 +75,14 @@ from .forecast import (
     forecast_year_end_quarter_share,
     forecast_year_end_yoy_seasonal,
 )
+from .heuristics import (
+    DEFAULT_HW_ACTION_KEYWORDS,
+    add_seasonal_adjusted_units,
+    detect_sales_spikes_and_regime_shifts,
+    evaluate_ma52w_drawdown_turning_points,
+    summarize_annual_momentum_transitions,
+    summarize_early_lifecycle_features,
+)
 from .hard_sales_extract import (
     extract_by_date,
     extract_latest,
@@ -144,8 +152,12 @@ from .icons import (
     get_icon_html,
     has_icon,
 )
+from .famitsu_logs import (
+    load_famitsu_sku_logs,
+)
 from .util import (
     # Utility functions can be added here
+    aggregate_daily_to_famitsu_weekly,
     report_begin,
     weeks_before,
     years_ago,

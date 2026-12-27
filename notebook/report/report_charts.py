@@ -9,10 +9,9 @@ import gamedata as g
 import vl_convert as vlc
 
 # 週販推移(拡大)チャート（SNSカードPNGにも使用）の共通設定
-WEEKLY_SALES_TREND_2_BEGIN = date(2026, 2, 15)
 WEEKLY_SALES_TREND_2_HW = ["NSW", "PS5", "XSX", "NS2"]
 WEEKLY_SALES_TREND_2_ANNOTATION_LEVEL = 3
-WEEKLY_SALES_TREND_2_YMAX = 90000
+WEEKLY_SALES_TREND_2_YMAX = 100000
 WEEKLY_SALES_TREND_2_PADDING_END = 1
 WEEKLY_SALES_TREND_2_VALUE_LABEL = True
 
@@ -24,7 +23,7 @@ def build_weekly_sales_trend_2_chart(
     """weekly_report.py の weekly_sales_trend_2 セルおよび SNS カード用のチャートを生成する。"""
     return g.chart_line_sales(
         hw=WEEKLY_SALES_TREND_2_HW,
-        begin=WEEKLY_SALES_TREND_2_BEGIN,
+        begin=g.report_begin(report_date),
         end=report_date,
         annotation_level=WEEKLY_SALES_TREND_2_ANNOTATION_LEVEL,
         ymax=ymax,

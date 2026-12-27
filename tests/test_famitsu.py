@@ -145,3 +145,23 @@ def test_famitsu_main_creates_backup_before_commit(monkeypatch, tmp_path):
         backup=False,
     )
     assert len(list((tmp_path / "backups").glob("gamehard_*.db"))) == 1
+
+
+def test_extract_date_range_handles_year_boundary():
+    from datetime import datetime
+
+    cases = [
+        ("集計期間：2026年12月21日～2027年1月3日", datetime(2026, 12, 21), datetime(2027, 1, 3), 14),
+        ("集計期間：2026年12月21日～1月3日", datetime(2026, 12, 21), datetime(2027, 1, 3), 14),
+        ("集計期間：2026年12月21日～年1月3日", datetime(2026, 12, 21), datetime(2027, 1, 3), 14),
+        ("集計期間：2026年12月21日〜1月3日", datetime(2026, 12, 21), datetime(2027, 1, 3), 14),
+        ("集計期間：2026年12月21日～12月27日", datetime(2026, 12, 21), datetime(2026, 12, 27), 7),
+        ("集計期間：2026年8月31日～9月6日", datetime(2026, 8, 31), datetime(2026, 9, 6), 7),
+    ]
+    for text, expected_start, expected_end, expected_days in cases:
+        start, end = famitsu.extract_date_range([text])
+        assert start == expected_start
+        assert end == expected_end
+        resolved_end, days = famitsu.calculate_date_range_days(start, end)
+        assert resolved_end == expected_end
+        assert days == expected_days
