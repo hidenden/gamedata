@@ -988,7 +988,7 @@ def md_section5_conclusion():
     mo.md(r"""
     ---
 
-    ## 5. 考察・限界と今後の注目点（および `gamedata` ライブラリ実装内容）
+    ## 5. 考察・限界と今後の注目点
 
     ### 5.1 相関の背後にあるメカニズム
     今回の調査から、直近3ヶ月のPS5販売台数とPS5 DE日本語版の新品買取価格の間には、**「海外向け需要・脱獄（Jailbreak）需要を背景とした買取価格上昇 → 定価（55,000円）接近・突破による転売／ポイント還元アービトラージの成立 → 店頭・ECからのPS5 DE集中購入（週販急増）」** という経路が強く作用していた可能性が高い。
@@ -1004,16 +1004,6 @@ def md_section5_conclusion():
     ### 5.3 今後の週販ウォッチポイント
     - **12/27週（次回公表分）**：12/21〜24にかけて白・黒ともに最高値圏（57,000〜58,800円）にあったため、**週販は引き続き3万台前後の高水準を維持する可能性が高い**。
     - **2027年1月以降**：12/25〜26に白モデルの中央値が **54,000円（定価割れ）へ急落** かつ「10月以降製造版」の減額・不可が広がったため、**白モデルのアービトラージ需要が剥落して週販が急反落するリスク** がある。一方、黒モデル（中央値56,100円）の高止まりが続くかどうかが、1月のPS5 DE下支え要因として注目される。
-
-    ---
-
-    ### 5.4 `gamedata` ライブラリへ実装済みの汎用関数
-    以下の2関数を `gamedata` ライブラリへ汎用実装・エクスポートおよびカタログ登録し、本ノートブックの `load_buyback_and_sku` セルから直接呼び出す形へ移行済み。
-
-    1. **`g.load_famitsu_sku_logs(log_dir=None, *, hw=None, begin=None, end=None)`**（`src/gamedata/famitsu_logs.py`）
-       - `database/update/logs/` 配下の `.log` / `.txt` から末尾の『集計期間は...』注記を用いて `begin_date`・`report_date`・`period_date` を厳密照合し、全ハード（`NS2`, `NSW`, `PS5`, `PS4`, `XSX`）のSKU別週販・累計・ハード内構成比（`sku_share_pct`）を long 形式 DataFrame で返す。
-    2. **`g.aggregate_daily_to_famitsu_weekly(daily_df, date_col="date", value_cols=None, *, group_by=None, aggs=("mean", "max", "min", "last"))`**（`src/gamedata/util.py`）
-       - 任意の日次外部データ（買取価格・為替・EC価格指数等）をファミ通週次カレンダー（月〜日、末尾日曜=`report_date`）へ集計し、`hard_sales_all_df` と直接 `join` 可能にするユーティリティ。`group_by` や複数統計量（`mean`/`median`/`max`/`min`/`first`/`last`/`sum`/`std`）に対応。
     """)
 
 
