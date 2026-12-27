@@ -111,6 +111,7 @@ DATASETS = {
             "月・年は集計末日の所属期間。日割り配分しない",
             "14日集計は読み込み時に7日×2へ分割する",
             "flagが出力されないため分割行はこのDataFrameだけでは特定できない",
+            "派生モデル（PS5デジタル・エディション／Pro、Switch Lite／有機ELなど）はhw単位に合算済み。モデル別内訳や元記事URL・集計期間注記の原文はguide:famitsu_raw_logsを参照",
         ],
         relations=[
             {
@@ -127,7 +128,7 @@ DATASETS = {
                 "caveat": "複数注釈との結合で販売行が増殖し得る。結合後のsumに注意",
             },
         ],
-        related=["function:load_hard_sales"],
+        related=["function:load_hard_sales", "guide:famitsu_raw_logs"],
     ),
     "hard_info": dataset(
         "hard_info",

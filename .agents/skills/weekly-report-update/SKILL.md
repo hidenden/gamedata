@@ -17,11 +17,12 @@ Use the `marimo-pair` skill to connect to an existing live Marimo session for `n
 
 ## Editorial workflow
 
-1. Determine the Famitsu weekly sales article URL for background context:
+1. Determine the Famitsu weekly sales article URL and raw hardware log for background context:
    - If the user explicitly provides a URL (for example `https://www.famitsu.com/article/...`), use it.
    - Otherwise, check `source_url` in `notebook/report/release_meta.toml`.
    - If `source_url` is empty, fall back to the first line of the newest `YYYYMMDD.log` file in `database/update/logs/`.
-   - Inspect that article as background context (software rankings, notable releases, hardware model breakdown) without copying its phrasing verbatim. Also honor any extra analysis topics the user requests for the week.
+   - Use `database/update/logs/` (documented in `gamedata.catalog.describe("guide:famitsu_raw_logs")`) to inspect the raw Famitsu hardware-sales text—including model-level breakdowns aggregated in `hard_sales` (e.g., PS5 Standard / Digital Edition / Pro, Switch Standard / Lite / OLED), reporting period notes, and next-publication schedule notices. Verify the target week via the reporting period line inside the log file, and treat the live `hard_sales` DataFrame as authoritative for aggregate hardware totals.
+   - Inspect the Famitsu article URL as background context for information not present in the raw log (software rankings, notable releases, broader context) without copying its phrasing verbatim. Also honor any extra analysis topics the user requests for the week.
 2. Obtain `md_summaries` from the live notebook. Treat each item's `description` as the required scope of its Markdown cell and its `calc_cells` as primary evidence.
 3. Inspect the relevant calculation cells and any other notebook data needed to make the prose accurate. Update the specified Markdown cells, or all cells described by `md_summaries` when the user requests a full update (or simply invokes the skill with a Famitsu URL).
 4. Match the existing Japanese wording, level of detail, and section structure unless the user asks for a different editorial direction. Ground factual claims in the live data. Web research is allowed when background context is useful.

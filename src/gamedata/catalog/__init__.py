@@ -9,6 +9,7 @@ from .registry import describe, overview, search
 from .inspection import inspect_frame
 from .rendering import render
 from .annotation_levels import annotation_level_guidance, annotation_level_policy
+from .famitsu_logs import famitsu_raw_logs_guide
 
 __all__ = [
     "overview",
@@ -18,4 +19,5 @@ __all__ = [
     "render",
     "annotation_level_policy",
     "annotation_level_guidance",
+    "famitsu_raw_logs_guide",
 ]

@@ -125,6 +125,39 @@ def test_annotation_level_guidance_validation_and_discovery():
     )
 
 
+def test_famitsu_raw_logs_guide_and_discovery():
+    guide = catalog.famitsu_raw_logs_guide()
+    assert guide["id"] == "guide:famitsu_raw_logs"
+    assert guide["kind"] == "guide"
+    assert guide["location"] == "database/update/logs/"
+    assert guide["generator"] == "database/update/famitsu.py"
+    assert guide["runtime_source"].startswith("Python")
+    assert guide["filename_convention"]["default_pattern"] == "YYYYMMDD.log"
+    assert guide["filename_convention"]["legacy_pattern"] == "YYYYMMDD.txt"
+    assert set(guide["hardware_aggregation_map"]) >= {"NS2", "NSW", "PS5", "XSX"}
+    assert "PS5 デジタル・エディション" in guide["hardware_aggregation_map"]["PS5"]
+    assert "Switch Lite" in guide["hardware_aggregation_map"]["NSW"]
+    assert guide["weekly_report_usage"]
+    assert guide["caveats"]
+    json.dumps(guide, ensure_ascii=False, allow_nan=False)
+
+    described = catalog.describe("guide:famitsu_raw_logs")
+    assert described == guide
+    described["hardware_aggregation_map"].clear()
+    assert catalog.describe("guide:famitsu_raw_logs")["hardware_aggregation_map"]
+
+    for query in ("database/update/logs", "ファミ通", "モデル別", "生データ"):
+        items = catalog.search(query, kind="guide")["items"]
+        assert items and items[0]["id"] == "guide:famitsu_raw_logs"
+
+    assert catalog.search("", kind="guide")["total"] == 2
+    overview = catalog.overview()
+    assert any(item["id"] == "guide:famitsu_raw_logs" for item in overview["guides"])
+    assert overview["coverage"]["guides"] == 2
+    assert "catalog.describe('guide:famitsu_raw_logs')" in overview["next_calls"]
+    assert "guide:famitsu_raw_logs" in catalog.describe("dataset:hard_sales")["related"]
+
+
 @pytest.mark.parametrize("name", ["weekly_sales", "monthly_sales"])
 @pytest.mark.parametrize("maker", [False, True])
 def test_output_variant_and_period_cumulative(sample_sales_df, name, maker):
