@@ -1,4 +1,4 @@
-.PHONY: help weekly-start weekly-edit weekly-edit-bg weekly-edit-stop weekly-publish dashboard db-backup db-restore annotation-refresh test
+.PHONY: help weekly-start weekly-edit weekly-edit-bg weekly-edit-stop weekly-publish dashboard db-backup db-restore annotation-collect annotation-refresh test
 
 help:
 	@echo "Weekly report workflow targets:"
@@ -10,6 +10,7 @@ help:
 	@echo "  make dashboard                                    Build dashboard artifacts only"
 	@echo "  make db-backup                                    Create an online backup of GAMEHARD_DB"
 	@echo "  make db-restore                                   Restore GAMEHARD_DB from the latest backup"
+	@echo "  make annotation-collect                           Collect 4Gamer/Famitsu releases into raw/YYYYMMDD.csv"
 	@echo "  make annotation-refresh                           Validate game_annotation.csv and refresh SQLite table"
 	@echo "  make test                                         Run unit tests"
 
@@ -40,6 +41,9 @@ db-backup:
 
 db-restore:
 	uv run database/update/db_backup.py restore --latest
+
+annotation-collect:
+	uv run database/annotation/collect_raw.py collect
 
 annotation-refresh:
 	uv run database/annotation/refresh_annotation.py

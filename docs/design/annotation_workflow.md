@@ -92,17 +92,21 @@ flowchart LR
 
 - `candidates` タブの未採用行をまとめて消去したいとき用の手動メニュー（実行前に確認ダイアログを表示）。
 
-## Push 側仕様（`.agents/skills/annotation-raw/SKILL.md` 改訂）
+## Push 側仕様（`collect_raw.py` ＋ `.agents/skills/annotation-raw/SKILL.md`）
+
+品質重視パターンとして、定型処理（収集・統合・検証・`gsheets` バッチ JSON 生成）は Python スクリプト `database/annotation/collect_raw.py`（標準ライブラリのみ）へ切り出し、AI は主要タイトルの `note` / `keywords` 仕上げ・近接重複の目視判定・`gsheets` 投入のみを担う。
 
 - **収集対象**: 現行どおり。
-  - ソース: 4Gamer およびファミ通
+  - ソース: 4Gamer およびファミ通（不一致時は 4Gamer 優先）
   - 期間: 実行日基準で今月・来月の確定発売日（`YYYY-MM-DD`）のみ
   - 対象ハード: `NS2`, `NSW`, `PS5`, `PS4`, `XSX`
-  - 区分: パッケージ新作は `level = 6`、DL 専売・DLC・拡張パックは `level = 7`、廉価版は除外（`level` 1〜5 は設定しない）
+  - 区分: パッケージ新作は `level = 6`、DL 専売・DLC・拡張パックは `level = 7`、廉価版・ハード同梱版は除外（`level` 1〜5 は設定しない）
 - **重複チェックの廃止**: 外部サイトからの収集時および `candidates` タブ投入時には `game_annotation.csv` との差分・重複チェックを行わない（重複判定は GAS マージ時に寄せる）。
-- **出力**:
-  - `database/annotation/raw/YYYYMMDD.csv` へ従来どおり保存する（gitignored）。
-  - `gsheets` CLI でスプレッドシートの `candidates` タブを全置換する（データ行クリア → 書き込み → 補助列数式の再展開）。
+- **2段階実行**:
+  1. `collect_raw.py collect --review-json <tmp>`（`make annotation-collect` でも単独実行可）で `database/annotation/raw/YYYYMMDD.csv`（gitignored）と AI レビュー用 JSON（ユニーク `desc` 単位）を出力・検証。片側ソース取得件数 0 件時は構造変更・通信異常として停止。
+  2. AI が `level=6`・長尺/省略 `note`・空 `keywords`・近接重複候補を確認し、`overrides.json` を作成。
+  3. `collect_raw.py finalize --csv ... --overrides ... --batch-out <tmp>` で上書き・厳格検証・`gsheets mutate batch` 用 JSON を生成。
+  4. `gsheets` CLI でスプレッドシートの `candidates!A2:H` を全置換し、`I` 列（動的 `status` 数式）の評価結果を確認。
 
 ## Pull 側仕様
 
