@@ -1,5 +1,12 @@
 # check_annotation.pyの作成
 
+> **廃止済み（2026-12-29）**: `database/annotation/check_annotation.py` は廃止・削除されました。
+> - **レベル密度チェック（警告のみ）**: Google スプレッドシートの GAS（`database/annotation/gas/Code.gs`、`L1:1 / L2:2 / L3:3 / L4:6 / L5:制限なし`）へ移管。
+> - **構造チェック（DB反映時エラー停止）**: `database/annotation/refresh_annotation.py`（`make annotation-refresh`）へ移管。
+> - 詳細は `docs/design/annotation_workflow.md` を参照してください。
+
+以下は当時の仕様記録です。
+
 game_annotation.csvに定義されたlevel値が想定の範囲に収まっているかどうか､チェックするための
 pythonスクリプトを作成する｡
 

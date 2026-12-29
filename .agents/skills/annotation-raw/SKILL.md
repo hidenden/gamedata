@@ -1,11 +1,18 @@
 ---
 name: annotation-raw
-description: "Collect confirmed Japanese game release schedules for the current and next month from 4Gamer and Famitsu, diff against database/annotation/game_annotation.csv, and save unregistered titles and release-date changes to database/annotation/raw/YYYYMMDD.csv. Use when gathering upcoming release candidates for manual annotation review; not for editing game_annotation.csv, DB updates, or git operations."
+description: "Collect confirmed Japanese game release schedules for the current and next month from 4Gamer and Famitsu, save to database/annotation/raw/YYYYMMDD.csv, and replace the candidates tab in the master Google Spreadsheet via gsheets CLI. Does not deduplicate against game_annotation.csv or touch the master tab or SQLite DB."
 ---
 
 # Annotation Raw Release Collector
 
-Collect confirmed Japanese game release schedules for the current month and next month from 4Gamer and Famitsu, compare them against `database/annotation/game_annotation.csv`, and write the diff to `database/annotation/raw/YYYYMMDD.csv` for manual review and transcription.
+Collect confirmed Japanese game release schedules for the current month and next month from 4Gamer and Famitsu, save them to `database/annotation/raw/YYYYMMDD.csv`, and replace the `candidates` tab in the master Google Spreadsheet via `gsheets` CLI for review and GAS merging.
+
+## Target Spreadsheet
+
+- **Spreadsheet ID**: `1sNq9UXPHPsEfwqhP8IXWReKJMN8xARO7PrMMy45s9Ko`
+- **Target tab**: `candidates` (fixed tab)
+- **Columns**: `A:H` = `date, hw, note, level, desc, keywords, pub, URL`
+- **Protected column**: `I` contains the dynamic status formula in `I1` (`既存` / `日付違い` / `新規` compared against the `game_annotation` tab). **Do not clear or overwrite column `I`.**
 
 ## Scope and Sources
 
@@ -26,35 +33,29 @@ Collect confirmed Japanese game release schedules for the current month and next
 - **Download-only titles (DL専売)**: Include with `level = 7`.
 - **DLC and expansion packs (DLC・拡張パック)**: Include with `level = 7`.
 - **Budget re-releases (廉価版 / Best版 / 新価格版)**: **Exclude**.
-- Never assign `level` 1–5; those are reserved for human curation in `game_annotation.csv`.
+- Never assign `level` 1–5; those are reserved for human curation in Google Sheets.
 
-## Source Merging and Deduplication
+## Source Merging and No Master Diffing
 
 1. Collect confirmed release schedules for the current and next month from both 4Gamer and Famitsu.
 2. Deduplicate matching titles across the two sources into a single row per `(hw, title)`.
 3. If 4Gamer and Famitsu disagree on release date, title spelling, or release format (packaged vs DL-only), **prioritize 4Gamer**.
-
-## Diffing Against `database/annotation/game_annotation.csv`
-
-1. Read `database/annotation/game_annotation.csv` (matching against `hw`, `desc`, `note`, and `keywords`, accounting for minor punctuation, spacing, or subtitle variations).
-2. **Already registered with the same release date**: Exclude from the output CSV.
-3. **Unregistered titles**: Include in the output CSV.
-4. **Release-date changes (発売日変更)**: If a title already exists in `game_annotation.csv` for that `hw` but its confirmed release date has changed, **include it in the output CSV** with the new `date` and append `（発売日変更: 旧YYYY-MM-DD）` to `desc` (ensuring the keyword `発売日変更` is included).
+4. **Do NOT diff or deduplicate against `database/annotation/game_annotation.csv` or the `game_annotation` sheet tab.** Duplicate detection and release-date change handling (`既存` / `日付違い` / `新規`) are performed in Google Sheets by the `I1` formula and the GAS `候補をマージ＆ソート` menu.
 
 ## Column Generation
 
-Use the 6 columns of `database/annotation/game_annotation.csv` followed by 2 review-only columns (`pub`, `URL`) for human triage:
+Use the 6 master columns followed by 2 review-only columns (`pub`, `URL`):
 
 `date,hw,note,level,desc,keywords,pub,URL`
 
 - `date`: `YYYY-MM-DD` using ASCII hyphens (`-`) only.
 - `hw`: One of `NS2`, `NSW`, `PS5`, `PS4`, `XSX`.
-- `note`: Short, chart-friendly Japanese label matching the conventions in `game_annotation.csv` (e.g., `MHワイルズ`, `DQM4`, `P4R`, `FF7R3`).
+- `note`: Short, chart-friendly Japanese label matching existing conventions (e.g., `MHワイルズ`, `DQM4`, `P4R`, `FF7R3`).
 - `level`: `6` (packaged new release) or `7` (DL-only / DLC / expansion pack).
-- `desc`: Official Japanese title (plus `（発売日変更: 旧YYYY-MM-DD）` when reporting a date change).
+- `desc`: Official Japanese title.
 - `keywords`: Pipe-separated (`|`) search aliases such as English/romaji titles, common abbreviations, or series names (e.g., `モンハンワイルズ|MHWs|Monster Hunter Wilds`). Leave empty only if no useful alias exists.
-- `pub`: Publisher (販売元) name in Japanese/official notation (e.g., `スクウェア・エニックス`, `セガ`, `カプコン`). Review-only; not copied into `game_annotation.csv`.
-- `URL`: Official homepage URL of the game (leave empty if not found). Do not use search redirect URLs; use the direct official URL or leave blank. Review-only; not copied into `game_annotation.csv`.
+- `pub`: Publisher (販売元) name in Japanese/official notation (e.g., `スクウェア・エニックス`, `セガ`, `カプコン`). Review-only.
+- `URL`: Official homepage URL of the game (leave empty if not found). Do not use search redirect URLs; use the direct official URL or leave blank. Review-only.
 
 ## Output File and Formatting
 
@@ -62,20 +63,44 @@ Use the 6 columns of `database/annotation/game_annotation.csv` followed by 2 rev
 - **Sort order**: `date` ascending, then `desc` ascending, then `hw` ascending.
 - **Encoding & line endings**: UTF-8 (no BOM), LF (`\n`).
 - **CSV formatting**: Standard CSV quoting — wrap any field containing `,`, `"`, or newlines in double quotes (`"`). Trim all leading and trailing whitespace from every field.
-- **Verification**: Before finishing, verify the generated CSV programmatically (e.g., with Python `csv.DictReader`) to confirm:
+- **Local verification**: Before pushing, verify the generated CSV programmatically (e.g., with Python `csv.DictReader`) to confirm:
   - Header is `date,hw,note,level,desc,keywords,pub,URL`
   - Every `date` is valid `YYYY-MM-DD` within the current or next month
   - Every `hw` is in `{NS2, NSW, PS5, PS4, XSX}`
   - Every `level` is `6` or `7`
   - No field has leading or trailing whitespace, and line endings are LF
 
+## Push to Google Sheets (`candidates` tab)
+
+After generating and verifying `database/annotation/raw/YYYYMMDD.csv`, replace the data rows in the `candidates` tab via `gsheets` CLI (follow the `gsheets` skill if authentication/permission prompts appear):
+
+1. Build a temporary JSON batch file (e.g., under `/tmp` or scratch) containing `clear` on `candidates!A2:H` and, if there are rows, `write` on `candidates!A2` using the **`data`** field (a 2D array of rows; pass `level` as an integer `6`/`7` and strings as-is so commas and quotes are preserved without escaping):
+   ```json
+   [
+     {"op": "clear", "range": "candidates!A2:H"},
+     {"op": "write", "range": "candidates!A2", "data": [["2026-12-17", "NSW", "タイトル", 6, "正式タイトル", "別名", "販売元", "https://..."]]}
+   ]
+   ```
+2. Run:
+   ```bash
+   gsheets mutate batch 1sNq9UXPHPsEfwqhP8IXWReKJMN8xARO7PrMMy45s9Ko -f <batch_json_path>
+   ```
+   Do **not** touch row 1 (`A1:I1`) or column `I`.
+3. Verify the upload and dynamic status column:
+   ```bash
+   gsheets readonly read 1sNq9UXPHPsEfwqhP8IXWReKJMN8xARO7PrMMy45s9Ko 'candidates!A1:I10'
+   ```
+   Confirm `I1` is `status` and populated rows in column `I` evaluate cleanly (`既存`, `日付違い`, or `新規`) without `#ERROR!` or `#NAME?`.
+4. Delete the temporary JSON batch file after verification.
+
 ## Boundaries and Handoff
 
-- Do **not** edit `database/annotation/game_annotation.csv` (transcription is manual).
-- Do **not** run `refresh_annotation.py` or modify the SQLite database.
+- Do **not** edit `database/annotation/game_annotation.csv` or the `game_annotation` tab in Google Sheets.
+- Do **not** run `refresh_annotation.py`, `make annotation-refresh`, or modify the SQLite database.
 - Do **not** run `git add`, `git commit`, or `git push` (`database/annotation/raw/` is gitignored).
-- After writing the file, report concisely:
-  - Output file path and covered months
-  - Total rows written (breakdown by `level = 6` vs `level = 7`, and by `hw`)
-  - Any detected **発売日変更** entries (`old_date` → `new_date`)
+- After completing the push, report concisely:
+  - Output CSV path and covered months
+  - Total rows saved and pushed (breakdown by `level = 6` vs `level = 7`, and by `hw`)
+  - Count of `既存` / `日付違い` / `新規` shown in `candidates!I` (from Sheets verification)
   - Any titles or source pages that had ambiguities or could not be retrieved
+  - Reminder of next human step: open the `candidates` tab, change desired rows' `level` to `1–5`, and run **アノテーション → 候補をマージ＆ソート**

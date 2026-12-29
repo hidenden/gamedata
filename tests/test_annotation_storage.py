@@ -3,6 +3,8 @@
 import importlib.util
 from pathlib import Path
 import sqlite3
+import subprocess
+import sys
 
 import polars as pl
 import pytest
@@ -156,3 +158,95 @@ def test_refresh_normalizes_blank_and_whitespace_keywords_to_null(tmp_path, monk
         ("更新", None),
         ("補足", "GTA|グラセフ"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("csv_body", "expected_msg"),
+    [
+        ("date,hw,note,level\n2020-02-30,PS5,発売,1\n", "日付が不正です"),
+        ("date,hw,note,level\n2020-11-12,UNKNOWN,発売,1\n", "未知の hw"),
+        ("date,hw,note,level\n2020-11-12,PS5,   ,1\n", "note が空です"),
+        ("date,hw,note,level\n2020-11-12,PS5,発売,0\n", "level は1〜5"),
+        ("date,hw,note,level\n2020-11-12,PS5,発売,6\n", "level は1〜5"),
+        (
+            "date,hw,note,level\n2020-11-12,PS5,発売,1\n2020-11-12,PS5,発売,2\n",
+            "完全重複",
+        ),
+    ],
+)
+def test_refresh_rejects_invalid_csv_and_preserves_existing_table(
+    tmp_path, monkeypatch, csv_body, expected_msg
+):
+    monkeypatch.delenv("GAMEHARD_DB", raising=False)
+    refresh = _refresh_module()
+    db_path = tmp_path / "annotation.db"
+
+    valid_csv = tmp_path / "valid.csv"
+    valid_csv.write_text(
+        "date,hw,note,level,desc,keywords\n"
+        "2020-11-12,PS5,発売,1,PS5発売,PlayStation 5\n",
+        encoding="utf-8",
+    )
+    assert refresh.refresh_annotation(str(db_path), str(valid_csv)) == 1
+
+    invalid_csv = tmp_path / "invalid.csv"
+    invalid_csv.write_text(csv_body, encoding="utf-8")
+    with pytest.raises(ValueError, match=expected_msg):
+        refresh.refresh_annotation(str(db_path), str(invalid_csv))
+
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute("SELECT date, hw, note, level FROM gamehard_annotation").fetchall()
+    assert rows == [("2020-11-12", "PS5", "発売", 1)]
+
+
+def test_refresh_rolls_back_on_sqlite_error(tmp_path, monkeypatch):
+    monkeypatch.delenv("GAMEHARD_DB", raising=False)
+    refresh = _refresh_module()
+    db_path = tmp_path / "rollback.db"
+
+    valid_csv = tmp_path / "valid.csv"
+    valid_csv.write_text(
+        "date,hw,note,level\n2020-11-12,PS5,発売,1\n", encoding="utf-8"
+    )
+    assert refresh.refresh_annotation(str(db_path), str(valid_csv)) == 1
+
+    def fail_load(*args, **kwargs):
+        raise RuntimeError("simulated insert failure")
+
+    monkeypatch.setattr(refresh, "load_annotation_csv", fail_load)
+    with pytest.raises(RuntimeError, match="simulated insert failure"):
+        refresh.refresh_annotation(str(db_path), str(valid_csv))
+
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute("SELECT date, hw, note, level FROM gamehard_annotation").fetchall()
+    assert rows == [("2020-11-12", "PS5", "発売", 1)]
+
+
+def test_refresh_cli_works_from_any_cwd_and_is_quiet(tmp_path):
+    csv_path = tmp_path / "cli_annotation.csv"
+    csv_path.write_text(
+        "date,hw,note,level,desc,keywords\n"
+        "2020-11-12,PS5,発売,1,PS5発売,PS5\n",
+        encoding="utf-8-sig",
+    )
+    db_path = tmp_path / "cli.db"
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(_REFRESH_PATH),
+            "--csv",
+            str(csv_path),
+            "--db",
+            str(db_path),
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == f"Refreshed gamehard_annotation: 1 rows -> {db_path}"
+    assert "Inserted data into" not in result.stdout
+
+    with sqlite3.connect(db_path) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM gamehard_annotation").fetchone() == (1,)
